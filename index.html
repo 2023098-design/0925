@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko" data-filter="pastel" data-tone="light">
+<html lang="ko" data-filter="real" data-tone="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#fbf7fb">
 <meta property="og:title" content="공부각 — 성신여대 공부 공간 리뷰">
 <meta property="og:description" content="웹 목록과 3D 지도를 오가며, 키보드·손 제스처로 성신여대 주변 공부 공간을 찾아보세요.">
-<meta property="og:image" content="images/hero.jpg">
+<meta property="og:image" content="images/places/1.jpg">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237b61ff'/%3E%3Cstop offset='1' stop-color='%23ff6f91'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='url(%23g)'/%3E%3Cpath d='M32 14c-8 0-14 6-14 13.6C18 38 32 50 32 50s14-12 14-22.4C46 20 40 14 32 14zm0 19a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
@@ -36,7 +36,7 @@
   </div>
   <div class="top-actions">
     <button class="chip-btn pomo hide-sm" id="btnPomo" title="뽀모도로 25분 (P)">🍅 <span id="pomoTime">25:00</span></button>
-    <button class="chip-btn hide-sm" id="btnFilter" title="지도 디자인 필터 바꾸기 (F · 손바닥 스와이프)"><span class="swatch"></span><span class="label" id="filterName">파스텔 데이</span></button>
+    <button class="chip-btn hide-sm" id="btnFilter" title="지도 디자인 필터 바꾸기 (F · 손바닥 스와이프)"><span class="swatch"></span><span class="label" id="filterName">리얼 스트리트</span></button>
     <button class="chip-btn" id="btnCam" aria-pressed="false" title="카메라 손 제스처 켜기 (C)">✋ <span class="label">손 제스처</span></button>
     <button class="chip-btn hide-sm" id="btnTD" aria-pressed="false" title="TouchDesigner 연결 (T)"><span class="dot" id="tdDot"></span><span class="label">TD</span></button>
     <button class="chip-btn" id="btnLogin">로그인</button>
@@ -58,13 +58,15 @@
           <button class="btn" data-open-help>⌨️ 조작법</button>
         </div>
       </div>
-      <figure class="hero-visual" data-go="map" role="button" tabindex="0" aria-label="3D 지도 열기">
-        <picture><source srcset="images/hero.webp" type="image/webp"><img src="images/hero.jpg" alt="블렌더로 만든 성신여대 주변 3D 지도 렌더" width="1600" height="1000"></picture>
-        <figcaption class="hero-badge">
-          <span><b>성신여대 주변 3D 맵</b><small>OpenStreetMap 데이터로 Blender에서 제작 · 반경 560m</small></span>
-          <span class="play">▶</span>
-        </figcaption>
-      </figure>
+      <aside class="hero-board" id="heroBoard" aria-label="지금 성신여대 앞 공부 공간 현황">
+        <header>
+          <span class="live"><i></i>지금 성신여대 앞</span>
+          <b id="hbClock">--:--</b>
+          <small id="hbSun"></small>
+        </header>
+        <ol class="hb-list" id="hbList"><li class="hb-skel"></li><li class="hb-skel"></li><li class="hb-skel"></li><li class="hb-skel"></li></ol>
+        <footer id="hbFoot"></footer>
+      </aside>
     </section>
 
     <div class="pick" id="pick" hidden></div>
@@ -108,7 +110,7 @@
 
     <footer>
       <p><b>공부각</b> · 캠퍼스 공간 리뷰 (성신여대 SIS Design Lab 개인 프로젝트)</p>
-      <p>지도 데이터 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL) · 3D 맵은 Blender로 제작 · 골목의 일부 작은 건물은 빈 블록을 채우기 위해 절차적으로 생성했어요.</p>
+      <p>지도 데이터 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL) · 성신여대 앞 건물 윤곽 · 층수 · 가게 간판 위치는 「성신여대 픽셀 거리」 자료를 참고했어요 · 3D 맵은 Blender로 제작.</p>
       <p>좌표와 운영시간은 추정값이에요. 방문 전 각 공간의 네이버지도 링크에서 확인하세요. 기본 리뷰는 서비스 시연용 예시 리뷰입니다.</p>
     </footer>
   </div>
@@ -125,21 +127,29 @@
       <div class="legend"><span style="--c:#7b61ff"><i></i>스터디카페</span><span style="--c:#ff6f91"><i></i>카페</span><span style="--c:#ffb347"><i></i>디저트카페</span></div>
     </aside>
     <div class="filter-dock" id="filterDock" role="group" aria-label="지도 디자인 필터"></div>
+    <div class="time-dock" id="timeDock" role="group" aria-label="시간대 (L)"></div>
     <div class="map-hints" id="mapHints">
       <div><kbd>←↑↓→</kbd> 이동 <kbd>Q</kbd><kbd>E</kbd> 회전 <kbd>Z</kbd><kbd>X</kbd> 줌</div>
       <div><kbd>Tab</kbd> 다음 공간 <kbd>Enter</kbd> 상세 <kbd>F</kbd> 필터 <kbd>Space</kbd> 투어</div>
-      <div><kbd>G</kbd> 🚶 캐릭터로 거리 걷기 (1인칭 · 3인칭)</div>
+      <div><kbd>G</kbd> 🚶 캐릭터로 거리 걷기 (1인칭 · 3인칭) <kbd>L</kbd> 시간대</div>
       <div>✋ 손바닥을 좌우로 휙 → 필터 변경</div>
     </div>
     <div class="walk-ui" id="walkUi" hidden>
       <div class="compass" id="compass" aria-hidden="true"><div class="compass-track" id="compassTrack"></div><i class="compass-center"></i></div>
       <div class="near" id="nearPanel" aria-live="polite"></div>
-      <div class="minimap-wrap"><canvas class="minimap" id="minimap" width="360" height="360" aria-label="미니맵"></canvas><img class="walk-avatar" src="images/character.webp" alt=""></div>
+      <div class="road-sign" id="roadSign" aria-live="polite"><small>지금 걷는 길</small><b id="roadName">성신여대입구역</b></div>
+      <div class="walk-stats" title="방문 도장 · 발견한 동네 가게"><span>🏅 <b id="stampN">0/11</b></span><span>🏪 <b id="shopN">0/0</b></span></div>
+      <div class="shop-tag" id="shopTag" aria-live="polite"></div>
+      <div class="minimap-wrap"><canvas class="minimap" id="minimap" width="360" height="360" aria-label="미니맵"></canvas><img class="walk-avatar" id="walkAvatar" alt="내 캐릭터"></div>
       <div class="walk-bar" role="toolbar" aria-label="걷기 조작">
-        <button id="btnView" title="시점 바꾸기 (V)">👁 <span>3인칭</span> <kbd>V</kbd></button>
-        <button id="btnTarget" title="다음 목적지 (Tab)">🧭 목적지 <kbd>Tab</kbd></button>
-        <button id="btnAuto" aria-pressed="false" title="목적지까지 자동 걷기 (N)">🚶‍♀️ 자동 걷기 <kbd>N</kbd></button>
-        <button id="btnWalkExit" title="걷기 끝내기 (G)">✕ 끝내기 <kbd>G</kbd></button>
+        <button id="btnView" title="시점 바꾸기 (V)">👁<span class="lb">3인칭</span><kbd>V</kbd></button>
+        <button id="btnTarget" title="다음 목적지 (Tab)">🧭<span class="lb">목적지</span><kbd>Tab</kbd></button>
+        <button id="btnAuto" aria-pressed="false" title="목적지까지 자동 걷기 (N)">🚶‍♀️<span class="lb">자동 걷기</span><kbd>N</kbd></button>
+        <button id="btnTime" title="시간대 바꾸기 (L)">🕐<span class="lb">지금</span><kbd>L</kbd></button>
+        <button id="btnOutfit" title="옷차림 바꾸기 (O)">👕<span class="lb">옷</span><kbd>O</kbd></button>
+        <button id="btnPhoto" title="사진 모드 (K)">📷<span class="lb">사진</span><kbd>K</kbd></button>
+        <button id="btnSound" aria-pressed="false" title="거리 소리 (B)">🔈<span class="lb">소리</span><kbd>B</kbd></button>
+        <button id="btnWalkExit" title="걷기 끝내기 (G)">✕<span class="lb">끝내기</span><kbd>G</kbd></button>
       </div>
       <div class="walk-hints"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동 · <kbd>←</kbd><kbd>→</kbd> 회전 · <kbd>Shift</kbd> 달리기 · <kbd>Space</kbd> 점프 · 드래그로 둘러보기 · ☝️ 가리키기 = 조이스틱</div>
     </div>
@@ -178,6 +188,8 @@
 <div class="gesture-pop" id="gesturePop"><span class="e"></span><span class="t"></span></div>
 <div class="wipe" id="wipe"></div>
 <div class="toast" id="toast" role="status"></div>
+<div class="photo-bar" id="photoBar"><span>📷 사진 모드</span><button id="btnShot">저장하기 <kbd>Enter</kbd></button><button id="btnPhotoExit">나가기 <kbd>Esc</kbd></button></div>
+<div class="photo-flash" id="photoFlash"></div>
 
 <!-- 로그인 -->
 <dialog id="loginDlg">
@@ -232,6 +244,8 @@
           <li><span>1인칭 ↔ 3인칭</span><span><kbd>V</kbd> / 👍 1초</span></li>
           <li><span>목적지 · 자동 걷기</span><span><kbd>Tab</kbd> · <kbd>N</kbd></span></li>
           <li><span>손 조이스틱</span><span>☝️ 가리킨 채 위·아래·좌·우</span></li>
+          <li><span>옷 · 사진 · 소리</span><span><kbd>O</kbd> · <kbd>K</kbd> · <kbd>B</kbd></span></li>
+          <li><span>시간대 (리얼 스트리트)</span><span><kbd>L</kbd></span></li>
         </ul>
         <h4 style="margin-top:14px">손 제스처</h4>
         <ul>

@@ -2,6 +2,20 @@
 // web: 일반 웹 화면의 CSS 변수 / scene: 3D 지도의 재질·조명·후처리 값
 export const FILTERS = [
   {
+    key: 'real', name: '리얼 스트리트', emoji: '🏙️',
+    web: { bg: '#f6f4ef', bg2: '#e7edf4', surface: '#ffffff', ink: '#1d2026', muted: '#6a6f78', line: '#e6e2da', accent: '#2f6fd6', accent2: '#f2a93b', glow: 'rgba(47,111,214,.16)' },
+    scene: {
+      sky: 'real', fog: '#c9dcec', fogNear: 1100, fogFar: 4200,
+      hemi: ['#cfe0f5', '#6d665a', 1.05], sun: ['#fff3e0', 3.0, [0.5, 0.7, 0.4]], exposure: 0.95,
+      ground: '#b7b1a8', base: '#34363c', rim: '#8f98a3', campus: '#cbc5b6', green: '#7fa968', bank: '#8fb27d',
+      water: '#5c8aa8', roadMajor: '#3c3f44', roadMinor: '#77746e', path: '#a39c90',
+      bld: '#ffffff', bldWarm: '#ffffff', bldFill: '#ffffff', bldTall: '#ffffff', bldCampus: '#ffffff',
+      tree: '#5f9e4c', trunk: '#6d5140', station: '#00a5de', side: '#b4aca0', curb: '#cfcac2', roofx: '#f2f2f2', cross: '#efefe9',
+      edges: 0, edgeColor: '#555', bloom: 0.1, grain: 0.02, vignette: 0.22, tint: [1, 1, 1], mode: 0, emissive: 0,
+      flat: 0, win: 1, time: true,
+    },
+  },
+  {
     key: 'pastel', name: '파스텔 데이', emoji: '🌸',
     web: { bg: '#fbf7fb', bg2: '#f1ecff', surface: '#ffffff', ink: '#1f1b2e', muted: '#6f6a80', line: '#ece6f2', accent: '#7b61ff', accent2: '#ff6f91', glow: 'rgba(123,97,255,.18)' },
     scene: {
@@ -93,6 +107,23 @@ export const FILTERS = [
     },
   },
 ];
+
+// 새 역할(인도 · 연석 · 옥상 설비 · 횡단보도)과 파사드 값의 기본값 채우기
+const EXTRA = {
+  pastel: { flat: 0.6, win: 0.8 }, neon: { flat: 1, win: 1, nightWin: 1, cross: '#22e6ff' }, blueprint: { flat: 1, win: 0, cross: '#e8f4ff' },
+  paper: { flat: 1, win: 0.3, cross: '#2b2a28' }, golden: { flat: 0.4, win: 0.9 }, thermal: { flat: 1, win: 0 }, clay: { flat: 1, win: 0.4 },
+};
+for (const f of FILTERS) {
+  const s = f.scene;
+  Object.assign(s, EXTRA[f.key] || {});
+  s.side ??= s.path;
+  s.curb ??= s.roadMinor;
+  s.roofx ??= s.bldTall;
+  s.cross ??= '#ffffff';
+  s.flat ??= 1;
+  s.win ??= 0;
+  s.nightWin ??= 0;
+}
 
 // 일반 웹 화면에 필터 색을 입힙니다
 export function applyWebFilter(index) {

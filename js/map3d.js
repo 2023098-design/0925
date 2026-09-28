@@ -1,7 +1,9 @@
 /* ────────────────────────────────────────────────────────────
    3D 지도 — Blender에서 만든 assets/map/sungshin_map.glb 를 three.js 로 띄웁니다.
-   · 오브젝트 이름(Buildings, Road_Major, Pin_3, Anchor_3, Spot_3 …)으로 역할을 나눠
+   · 오브젝트 이름(Buildings, Road_Major, Sidewalks, Pin_3, Anchor_3, Spot_3 …)으로 역할을 나눠
      지도 디자인 필터(js/filters.js)마다 재질 · 조명 · 후처리를 부드럽게 바꿉니다.
+   · ‘리얼 스트리트’ 필터: 실제 태양 위치 하늘(js/sky.js) + 건물 외벽 · 창문 · 보도블록 · 아스팔트 셰이더
+     + 가로등 · 간판 · 차 · 행인(js/city.js). 밤에는 창문과 간판에 불이 들어옵니다.
    · 키보드 / 마우스 / 손 제스처 / TouchDesigner 가 같은 카메라 함수를 씁니다.
    ──────────────────────────────────────────────────────────── */
 import * as THREE from 'three';
@@ -15,6 +17,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FILTERS } from './filters.js';
+import { SkySystem, TIME_PRESETS } from './sky.js';
+import { City } from './city.js';
 
 const MAP_URL = './assets/map/sungshin_map.glb';
 const RADIUS = 560;
@@ -25,12 +29,19 @@ const CAT_EMOJI = { '스터디카페': '📚', '카페': '☕', '디저트카페
 const ROLE_BY_NAME = [
   [/^Ground$/, 'ground'], [/^Base$/, 'base'], [/^Rim$/, 'rim'], [/^Campus$/, 'campus'], [/^Green$/, 'green'],
   [/^RiverBank$/, 'bank'], [/^Water$/, 'water'], [/^Road_Major$/, 'roadMajor'], [/^Road_Minor$/, 'roadMinor'],
-  [/^Road_Path$/, 'path'], [/^Buildings_Warm$/, 'bldWarm'], [/^Buildings_Fill$/, 'bldFill'], [/^Buildings_Tall$/, 'bldTall'],
-  [/^Buildings_Campus$/, 'bldCampus'], [/^Buildings$/, 'bld'], [/^Spot_\d+$/, 'spot'], [/^Trees$/, 'tree'], [/^Trunks$/, 'trunk'],
-  [/^Pin_\d+$/, 'pin'], [/^Station_Entrances$/, 'station'],
+  [/^Road_Path$/, 'path'], [/^Road_Marks$/, 'marks'], [/^Crosswalks$/, 'cross'], [/^Sidewalks$/, 'side'], [/^Curbs$/, 'curb'],
+  [/^Buildings_Warm$/, 'bldWarm'], [/^Buildings_Fill$/, 'bldFill'], [/^Buildings_Tall$/, 'bldTall'],
+  [/^Buildings_Campus$/, 'bldCampus'], [/^Buildings$/, 'bld'], [/^Roof_Details$/, 'roofx'], [/^Spot_\d+$/, 'spot'],
+  [/^Trees$/, 'tree'], [/^Trunks$/, 'trunk'], [/^Pin_\d+$/, 'pin'], [/^Station_Entrances$/, 'station'],
 ];
 const BUILDING_ROLES = new Set(['bld', 'bldWarm', 'bldFill', 'bldTall', 'bldCampus', 'spot']);
-const RECEIVERS = new Set(['ground', 'campus', 'green', 'bank', 'water', 'roadMajor', 'roadMinor', 'path']);
+const RECEIVERS = new Set(['ground', 'campus', 'green', 'bank', 'water', 'roadMajor', 'roadMinor', 'path', 'side', 'curb', 'cross', 'marks', 'roofx']);
+// 역할 → 표면 셰이더 종류 (1 건물 · 2 아스팔트 · 3 보도블록 · 4 잔디 · 5 광장 블록 · 6 도색/설비 · 7 물 · 0 바닥)
+const SURF = {
+  ground: 0, campus: 5, bld: 1, bldWarm: 1, bldFill: 1, bldTall: 1, bldCampus: 1, spot: 1,
+  roadMajor: 2, roadMinor: 2, side: 3, green: 4, bank: 4, path: 5, curb: 6, cross: 6, marks: 6, roofx: 6, water: 7,
+};
+const VCOL = new Set(['marks', 'roofx']);
 
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -74,6 +85,152 @@ const GradeShader = {
     }`,
 };
 
+// 표면 셰이더 (MeshStandardMaterial 에 주입)
+const SURF_COMMON = `
+  uniform float uThermal, uClay, uTime, uFlat, uWin, uNight, uEnv; uniform vec3 uLitCol; uniform vec4 uSpots[12];
+  varying vec3 vWPos; varying vec3 vWN; varying vec4 vBid; varying vec2 vUv0;
+  float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+    return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+  float fbm(vec2 p){ return vn(p) * .5 + vn(p * 2.07 + 3.1) * .3 + vn(p * 4.3 + 7.7) * .2; }
+  vec3 lin(vec3 c){ return c * c; }
+  float band(float x, float a, float b, float w){ return smoothstep(a - w, a + w, x) - smoothstep(b - w, b + w, x); }
+  vec3 heatRamp(float t){
+    t = clamp(t, 0., 1.);
+    vec3 a = vec3(.06,.03,.25), b = vec3(.45,.05,.62), c = vec3(.95,.2,.3), d = vec3(1.,.62,.08), e = vec3(1.,.97,.75);
+    if (t < .25) return mix(a, b, t / .25);
+    if (t < .5) return mix(b, c, (t - .25) / .25);
+    if (t < .75) return mix(c, d, (t - .5) / .25);
+    return mix(d, e, (t - .75) / .25);
+  }
+  vec3 clayPal(float h){
+    h = fract(h * 7.31);
+    if (h < .16) return vec3(1.,.55,.6);
+    if (h < .32) return vec3(.55,.75,1.);
+    if (h < .48) return vec3(1.,.82,.45);
+    if (h < .64) return vec3(.6,.9,.7);
+    if (h < .8) return vec3(.78,.66,1.);
+    return vec3(1.,1.,.98);
+  }`;
+
+const SURF_MAIN = `
+  vec3 glow = vec3(0.);
+  float gloss = 0.;
+  float camD = length(vWPos - cameraPosition);
+  float det = 1. - smoothstep(90., 560., camD);
+  vec3 realC = diffuse;
+  vec3 flatC = diffuse;
+#if SURF == 1
+  {
+    vec3 wn = normalize(vWN);
+    float roof = smoothstep(.6, .8, wn.y);
+    float r = floor(vBid.x * 997. + .5) / 997., floors = max(1., floor(vBid.y * 10. + .5)), kind = vBid.z, shop = vBid.w;
+    float y = vWPos.y;
+    float pr = fract(r * 13.7);
+    vec3 fac = pr < .2 ? vec3(.63,.38,.3) : pr < .34 ? vec3(.72,.48,.36) : pr < .55 ? vec3(.87,.85,.8) : pr < .7 ? vec3(.81,.75,.65) : pr < .85 ? vec3(.67,.67,.65) : vec3(.5,.36,.3);
+    if (kind > .5) fac = mix(vec3(.6,.34,.27), vec3(.7,.43,.33), fract(r * 5.1));
+    fac = lin(fac);
+    float u = vUv0.x;
+    fac *= .9 + .14 * vn(vec2(u, y) * .8) * det + .08 * vn(vec2(u * .12, y * .09) + r * 40.);
+    float fy = y / 3.2, flr = floor(fy), ffy = fract(fy), fwY = fwidth(fy);
+    float bay = 2.5 + fract(r * 7.1) * 1.7;
+    float bu = u / bay, fwU = fwidth(bu);
+    float ww = .4 + fract(r * 3.3) * .32;
+    float wx = smoothstep(ww * .5 + fwU, ww * .5 - fwU, abs(fract(bu) - .5));
+    float wy = band(ffy, .3, .82, fwY);
+    float blur = smoothstep(.12, .45, max(fwU, fwY));
+    float win = mix(wx * wy, ww * .52, blur);
+    float wall = 1. - roof;
+    float upper = wall * step(3.2, y) * (floors > 9.5 ? 1. : step(y, floors * 3.2 + .05));
+    float gf = wall * step(y, 3.2);
+    float pilo = gf * (1. - shop) * step(fract(r * 9.7), .45);
+    float wm = win * (upper + gf * (1. - shop) * (1. - pilo) * step(.8, y));
+    vec2 cell = vec2(floor(bu), flr) + r * 173.;
+    float hc = h21(cell);
+    float lit = step(hc, .44);
+    vec3 litC = mix(uLitCol, uLitCol * vec3(.8, .95, 1.35), step(.72, h21(cell + 7.)));
+    vec3 glass = lin(vec3(.15, .19, .24)) * (.75 + .5 * h21(cell + 3.));
+    glass = mix(glass, lin(vec3(.66, .63, .57)), step(.8, h21(cell + 11.)) * .55);
+    vec3 c = mix(fac, glass, wm * uWin);
+    gloss = wm * uWin;
+    glow += litC * wm * uWin * lit * uNight * (.55 + .45 * h21(cell + 5.));
+    // 1층 상가 유리 · 필로티 주차장
+    float store = gf * shop * band(y, .2, 2.7, .03) * smoothstep(.495, .46, abs(fract(u / 3.1) - .5));
+    c = mix(c, lin(vec3(.32, .28, .24)) * (.8 + .4 * h21(vec2(floor(u / 3.1), r * 31.))), store);
+    glow += lin(vec3(1., .86, .64)) * store * (.05 + uNight * 1.05);
+    gloss = max(gloss, store);
+    float band2 = gf * shop * band(y, 2.7, 3.2, .02);
+    c = mix(c, lin(vec3(.2, .21, .23)), band2);
+    c = mix(c, c * .2, pilo * step(y, 2.6));
+    c *= 1. - .16 * band(ffy, 0., .045, fwY) * wall * (1. - blur);
+    c *= mix(.55, 1., smoothstep(0., 2.2, y));
+    float rp = fract(r * 5.3);
+    vec3 roofC = rp < .5 ? vec3(.37, .56, .45) : rp < .85 ? vec3(.63, .63, .61) : vec3(.56, .39, .31);
+    roofC = lin(roofC) * (.8 + .3 * fbm(vWPos.xz * .35));
+    c = mix(c, roofC, roof);
+    realC = c * diffuse;
+    flatC = mix(diffuse, diffuse * vec3(.6, .66, .78), wm * uWin * .75);
+  }
+#elif SURF == 2
+  {
+    float n = fbm(vWPos.xz * .55);
+    float pat = smoothstep(.6, .66, vn(vWPos.xz * .045 + 3.));
+    realC = diffuse * (.84 + (.3 * n + .12 * (vn(vWPos.xz * 7.) - .5)) * det) * (1. - .14 * pat);
+    gloss = .15 * uNight;
+  }
+#elif SURF == 3
+  {
+    float vv = 1. - vUv0.y;
+    vec2 t = vec2(vUv0.x / .45, vv * 3. / .3);
+    t.x += step(1., mod(floor(t.y), 2.)) * .5;
+    vec2 ti = floor(t), tf = fract(t);
+    float h = h21(ti);
+    vec3 pv = diffuse * (.84 + .24 * h);
+    pv = mix(pv, diffuse * vec3(1.08, .78, .72), step(.87, h));
+    float fwT = max(fwidth(t.x), fwidth(t.y));
+    float e = min(min(tf.x, 1. - tf.x), min(tf.y, 1. - tf.y));
+    pv *= 1. - .32 * (1. - smoothstep(.03, .03 + fwT * 1.5, e)) * (1. - smoothstep(.3, .8, fwT));
+    pv = mix(pv, lin(vec3(.94, .76, .14)), band(vv, .62, .72, .004) * .95);
+    pv = mix(pv, diffuse * .88, step(vv, 0.) + step(1., vv));
+    realC = pv;
+  }
+#elif SURF == 4
+  {
+    float n = fbm(vWPos.xz * .22);
+    realC = diffuse * (.72 + .5 * n) * mix(vec3(1.), vec3(1.12, 1.05, .78), vn(vWPos.xz * .04));
+  }
+#elif SURF == 5
+  {
+    vec2 t = vWPos.xz / .6;
+    t.x += step(1., mod(floor(t.y), 2.)) * .5;
+    vec2 tf = fract(t);
+    float fwT = max(fwidth(t.x), fwidth(t.y));
+    float e = min(min(tf.x, 1. - tf.x), min(tf.y, 1. - tf.y));
+    vec3 pv = diffuse * (.86 + .2 * h21(floor(t)) * det + .1 * vn(vWPos.xz * .1));
+    pv *= 1. - .25 * (1. - smoothstep(.03, .03 + fwT * 1.5, e)) * (1. - smoothstep(.3, .8, fwT));
+    realC = pv;
+  }
+#elif SURF == 6
+  realC = diffuse * (.86 + .18 * vn(vWPos.xz * 2.3) * det);
+#elif SURF == 7
+  realC = diffuse * (.82 + .25 * vn(vWPos.xz * .25 + vec2(uTime * .15, uTime * .05)));
+  gloss = .6;
+#else
+  realC = diffuse * (.8 + .32 * fbm(vWPos.xz * .3) * (.4 + .6 * det));
+#endif
+  diffuseColor.rgb = mix(realC, flatC, uFlat);
+  float heat = 0.;
+  for (int i = 0; i < 12; i++) { vec2 dd = vWPos.xz - uSpots[i].xy; heat += uSpots[i].z * exp(-dot(dd, dd) / (2. * uSpots[i].w * uSpots[i].w)); }
+  heat = clamp(heat * (.85 + .15 * sin(uTime * 1.6 + vWPos.x * .01)), 0., 1.);
+#if SURF == 1
+  vec3 thermalCol = heatRamp(heat * .92 + clamp(vWPos.y, 0., 60.) * .002);
+  diffuseColor.rgb = mix(diffuseColor.rgb, clayPal(vBid.x + .13), uClay);
+#else
+  vec3 thermalCol = heatRamp(heat * .92);
+#endif
+  diffuseColor.rgb = mix(diffuseColor.rgb, thermalCol, uThermal);
+  glow *= (1. - uThermal) * (1. - uClay * .7);`;
+
 export class Map3D {
   constructor(root, cb = {}) {
     this.root = root;
@@ -90,8 +247,12 @@ export class Map3D {
     this.clock = new THREE.Clock();
     this.lastInput = performance.now();
     this.touring = false;
+    this.night = 0;
+    this.timeKey = 'live';
     this.uniforms = {
       uThermal: { value: 0 }, uClay: { value: 0 }, uTime: { value: 0 },
+      uFlat: { value: 0 }, uWin: { value: 1 }, uNight: { value: 0 }, uEnv: { value: 0 },
+      uLitCol: { value: new THREE.Color('#ffc987') },
       uSpots: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, 0, 0, 60)) },
     };
   }
@@ -121,8 +282,8 @@ export class Map3D {
     this.camera = new THREE.PerspectiveCamera(38, 1, 2, 9000);
     this.controls = new OrbitControls(this.camera, r.domElement);
     Object.assign(this.controls, {
-      enableDamping: true, dampingFactor: 0.08, screenSpacePanning: false, minDistance: 70, maxDistance: 2100,
-      maxPolarAngle: 1.32, minPolarAngle: 0.12, zoomSpeed: 0.9, rotateSpeed: 0.55, panSpeed: 0.9,
+      enableDamping: true, dampingFactor: 0.08, screenSpacePanning: false, minDistance: 40, maxDistance: 2100,
+      maxPolarAngle: 1.36, minPolarAngle: 0.12, zoomSpeed: 0.9, rotateSpeed: 0.55, panSpeed: 0.9,
     });
     this.controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
     this.controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
@@ -143,17 +304,16 @@ export class Map3D {
     const sc = this.sun.shadow.camera;
     Object.assign(sc, { left: -640, right: 640, top: 640, bottom: -640, near: 10, far: 2600 });
     this.sun.shadow.mapSize.set(2048, 2048);
-    this.sun.shadow.bias = -0.0004;
-    this.sun.shadow.normalBias = 0.6;
+    this.sun.shadow.bias = -0.0008;
+    this.sun.shadow.normalBias = 1.0;
     scene.add(this.sun, this.sun.target);
+    this.skySys = new SkySystem(r, scene);
 
     // 후처리
-    const size = new THREE.Vector2();
-    r.getSize(size);
     const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
     this.composer = new EffectComposer(r, rt);
     this.composer.addPass(new RenderPass(scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0, 0.55, 0.72);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0, 0.45, 0.82);
     this.composer.addPass(this.bloom);
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.grade);
@@ -162,6 +322,9 @@ export class Map3D {
     await this.loadModel();
     this.buildPins();
     this.buildDust();
+    this.cb.onProgress?.(0.95, '가로등 · 간판 · 차를 거리에 놓는 중…');
+    this.city = new City(this);
+    try { await this.city.load(); } catch (e) { console.warn('거리 소품을 불러오지 못했어요', e); this.city = null; }
     this.updateData(places, geo, stats);
     this.setFilter(filterIndex, false);
     this.bindPointer();
@@ -177,7 +340,7 @@ export class Map3D {
     loader.setDRACOLoader(draco);
     return new Promise((resolve, reject) => {
       loader.load(MAP_URL, (gltf) => {
-        this.cb.onProgress?.(0.92, '재질과 조명을 입히는 중…');
+        this.cb.onProgress?.(0.9, '재질과 조명을 입히는 중…');
         this.model = gltf.scene;
         this.scene.add(gltf.scene);
         this.anchors = {};
@@ -192,8 +355,9 @@ export class Map3D {
           o.userData.role = role;
           if (role === 'pin') { pinMeshes.push(o); return; }
           o.material = this.materialFor(role, o);
-          o.castShadow = BUILDING_ROLES.has(role) || role === 'tree' || role === 'trunk' || role === 'station';
+          o.castShadow = BUILDING_ROLES.has(role) || ['tree', 'trunk', 'station', 'roofx'].includes(role);
           o.receiveShadow = RECEIVERS.has(role) || BUILDING_ROLES.has(role);
+          if (role === 'cross' || role === 'marks') { o.renderOrder = 1; o.material.polygonOffset = true; o.material.polygonOffsetFactor = -2; o.material.polygonOffsetUnits = -2; }
           if (BUILDING_ROLES.has(role)) {
             const eg = new THREE.EdgesGeometry(o.geometry, 28);
             const line = new THREE.LineSegments(eg, this.edgeMat || (this.edgeMat = new THREE.LineBasicMaterial({ color: '#000', transparent: true, opacity: 0, depthWrite: false })));
@@ -207,64 +371,42 @@ export class Map3D {
         this.pinMeshes = pinMeshes;
         resolve();
       }, (xhr) => {
-        if (xhr.total) this.cb.onProgress?.(0.1 + 0.8 * (xhr.loaded / xhr.total), `지도 데이터 ${Math.round(xhr.loaded / 1024)}KB 받는 중…`);
+        if (xhr.total) this.cb.onProgress?.(0.1 + 0.75 * (xhr.loaded / xhr.total), `지도 데이터 ${Math.round(xhr.loaded / 1024)}KB 받는 중…`);
       }, reject);
     });
   }
 
   materialFor(role, mesh) {
-    // 원래 색상 속성(COLOR_0)은 블렌더에서 건물마다 넣은 무작위값 → 'bid' 로 옮겨 클레이 필터 색 고르기에 씁니다
+    // 블렌더에서 넣은 색상 속성(COLOR_0 = 무작위값 · 층수 · 종류 · 상가) → 'bid' 로 옮겨 외벽 셰이더에 씁니다
     const col = mesh.geometry.getAttribute('color');
-    if (col) { mesh.geometry.setAttribute('bid', col); mesh.geometry.deleteAttribute('color'); }
+    if (col && !VCOL.has(role)) { mesh.geometry.setAttribute('bid', col); mesh.geometry.deleteAttribute('color'); }
     if (this.mats[role] && role !== 'spot') return this.mats[role];
-    const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: role === 'water' ? 0.18 : 0.86, metalness: role === 'water' ? 0.15 : 0 });
-    if (role === 'water') { m.transparent = true; m.opacity = 0.92; }
-    if (BUILDING_ROLES.has(role) || role === 'ground' || RECEIVERS.has(role)) this.patch(m, BUILDING_ROLES.has(role) ? 1 : 0);
+    const rough = { water: 0.15, cross: 0.7, marks: 0.7, curb: 0.8 }[role] ?? 0.9;
+    const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: rough, metalness: 0, vertexColors: VCOL.has(role) });
+    if (role === 'water') { m.transparent = true; m.opacity = 0.94; }
+    if (SURF[role] !== undefined) this.patch(m, SURF[role]);
     if (role === 'spot') { m.emissive = new THREE.Color('#ff6f91'); m.emissiveIntensity = 0.25; this.mats[`spot_${mesh.name}`] = m; return m; }
     this.mats[role] = m;
     return m;
   }
 
-  // 공부 히트맵 · 클레이 필터 셰이더 주입
-  patch(mat, isBld) {
+  // 실사 표면 · 공부 히트맵 · 클레이 필터 셰이더 주입
+  patch(mat, surf) {
     const U = this.uniforms;
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U);
-      sh.uniforms.uIsBld = { value: isBld };
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec4 bid;\nvarying vec3 vWPos;\nvarying float vBid;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvBid = bid.r;');
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', `#include <common>
-          uniform float uThermal, uClay, uTime, uIsBld; uniform vec4 uSpots[12];
-          varying vec3 vWPos; varying float vBid;
-          vec3 heatRamp(float t){
-            t = clamp(t, 0., 1.);
-            vec3 a = vec3(.06,.03,.25), b = vec3(.45,.05,.62), c = vec3(.95,.2,.3), d = vec3(1.,.62,.08), e = vec3(1.,.97,.75);
-            if (t < .25) return mix(a, b, t / .25);
-            if (t < .5) return mix(b, c, (t - .25) / .25);
-            if (t < .75) return mix(c, d, (t - .5) / .25);
-            return mix(d, e, (t - .75) / .25);
-          }
-          vec3 clayPal(float h){
-            h = fract(h * 7.31);
-            if (h < .16) return vec3(1.,.55,.6);
-            if (h < .32) return vec3(.55,.75,1.);
-            if (h < .48) return vec3(1.,.82,.45);
-            if (h < .64) return vec3(.6,.9,.7);
-            if (h < .8) return vec3(.78,.66,1.);
-            return vec3(1.,1.,.98);
-          }`)
-        .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `vec4 diffuseColor = vec4( diffuse, opacity );
-          float heat = 0.;
-          for (int i = 0; i < 12; i++) { vec2 dd = vWPos.xz - uSpots[i].xy; heat += uSpots[i].z * exp(-dot(dd, dd) / (2. * uSpots[i].w * uSpots[i].w)); }
-          heat = clamp(heat * (.85 + .15 * sin(uTime * 1.6 + vWPos.x * .01)), 0., 1.);
-          vec3 thermalCol = heatRamp(heat * .92 + uIsBld * clamp(vWPos.y, 0., 60.) * .002);
-          diffuseColor.rgb = mix(diffuseColor.rgb, thermalCol, uThermal);
-          diffuseColor.rgb = mix(diffuseColor.rgb, clayPal(vBid + .13), uClay * uIsBld);`)
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += thermalCol * uThermal * (.28 + .5 * heat);');
+        .replace('#include <common>', '#include <common>\nattribute vec4 bid;\nvarying vec3 vWPos; varying vec3 vWN; varying vec4 vBid; varying vec2 vUv0;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);\nvBid = bid; vUv0 = uv;');
+      sh.fragmentShader = `#define SURF ${surf}\n${sh.fragmentShader}`
+        .replace('#include <common>', `#include <common>\n${SURF_COMMON}`)
+        .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `vec4 diffuseColor = vec4( diffuse, opacity );\n${SURF_MAIN}`)
+        .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+          roughnessFactor = mix(roughnessFactor, .16, gloss * (1. - uFlat));
+          metalnessFactor = mix(metalnessFactor, .5, gloss * (1. - uFlat) * uEnv * step(.99, gloss + .01));`)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += glow + thermalCol * uThermal * (.28 + .5 * heat);');
     };
-    mat.customProgramCacheKey = () => `gbk-${isBld}`;
+    mat.customProgramCacheKey = () => `gbk-surf-${surf}-${mat.vertexColors ? 1 : 0}`;
   }
 
   /* ── 핀 · 라벨 · 링 ──────────────────────────────── */
@@ -352,13 +494,35 @@ export class Map3D {
   }
 
   /* ── 필터 ─────────────────────────────────────────── */
+  get isReal() { return FILTERS[this.filter].scene.sky === 'real'; }
   setFilter(index, animate = true) {
     this.filter = index;
     const f = FILTERS[index].scene;
+    const real = f.sky === 'real';
+    this.skySys.setActive(real);
+    this.scene.background = real ? null : this.skyTex;
+    this.scene.environmentIntensity = 0.55;
+    if (this.city) this.city.group.visible = real || ['pastel', 'golden', 'clay', 'neon'].includes(FILTERS[index].key);
     const from = this.snapshot();
     const to = this.targetOf(f);
+    this.lastRealUpdate = performance.now();
     if (!animate) { this.applyMix(from, to, 1); return; }
     this.ftween = { from, to, t0: performance.now(), dur: 900 };
+  }
+
+  // 시간대 (리얼 스트리트 필터) — 'live' · 'morning' · 'noon' · 'sunset' · 'night'
+  setTime(key) {
+    const keys = TIME_PRESETS.map((p) => p.key);
+    if (key === 'next') key = keys[(keys.indexOf(this.timeKey) + 1) % keys.length];
+    if (!keys.includes(key)) return this.timeKey;
+    this.timeKey = key;
+    this.skySys.preset = key;
+    if (this.isReal) {
+      this.skySys.update(true);
+      const from = this.snapshot();
+      this.ftween = { from, to: this.targetOf(FILTERS[this.filter].scene), t0: performance.now(), dur: 1600 };
+    }
+    return key;
   }
 
   snapshot() {
@@ -373,31 +537,37 @@ export class Map3D {
     s.bloom = this.bloom.strength;
     s.grain = this.grade.uniforms.uGrain.value; s.vig = this.grade.uniforms.uVignette.value;
     s.tint = this.grade.uniforms.uTint.value.clone(); s.paper = this.grade.uniforms.uPaper.value; s.grid = this.grade.uniforms.uGrid.value;
-    s.thermal = this.uniforms.uThermal.value; s.clay = this.uniforms.uClay.value;
+    const u = this.uniforms;
+    s.thermal = u.uThermal.value; s.clay = u.uClay.value;
+    s.flat = u.uFlat.value; s.win = u.uWin.value; s.night = u.uNight.value; s.env = u.uEnv.value; s.lit = u.uLitCol.value.clone();
     s.dust = this.dust ? this.dust.material.opacity : 0;
     s.exposure = this.renderer.toneMappingExposure;
+    s.lamps = this.night;
     return s;
   }
 
   targetOf(f) {
     const C = (c) => new THREE.Color(c);
     const t = { colors: {}, emis: {} };
+    const real = f.sky === 'real';
     const map = { ground: f.ground, base: f.base, rim: f.rim, campus: f.campus, green: f.green, bank: f.bank, water: f.water,
       roadMajor: f.roadMajor, roadMinor: f.roadMinor, path: f.path, bld: f.bld, bldWarm: f.bldWarm, bldFill: f.bldFill,
-      bldTall: f.bldTall, bldCampus: f.bldCampus, tree: f.tree, trunk: f.trunk, station: f.station };
+      bldTall: f.bldTall, bldCampus: f.bldCampus, tree: f.tree, trunk: f.trunk, station: f.station,
+      side: f.side, curb: f.curb, cross: f.cross, marks: f.cross, roofx: f.roofx };
     for (const k of Object.keys(this.mats)) {
       if (k.startsWith('spot_')) {
         const id = +k.split('_').pop();
         const pin = this.pins.get(id);
+        if (real) { t.colors[k] = C('#ffffff'); t.emis[k] = pin ? pin.color.clone().multiplyScalar(0.06) : C('#000'); continue; }
         t.colors[k] = pin ? pin.color.clone().lerp(C(f.bld), f.emissive ? 0.55 : 0.12) : C('#ff6f91');
         t.emis[k] = pin ? pin.color.clone().multiplyScalar(f.emissive ? 0.9 : 0.25) : C('#000');
         continue;
       }
       t.colors[k] = C(map[k] || '#ffffff');
-      const glow = f.emissive && ['roadMajor', 'path', 'water', 'rim', 'station', 'tree'].includes(k) ? 0.85 : (k === 'station' ? 0.4 : 0);
+      const glow = f.emissive && ['roadMajor', 'path', 'water', 'rim', 'station', 'tree', 'cross', 'marks'].includes(k) ? 0.85 : (k === 'station' ? 0.4 : 0);
       t.emis[k] = C(map[k] || '#000').multiplyScalar(glow);
     }
-    t.sky0 = C(f.sky[0]); t.sky1 = C(f.sky[1]);
+    t.sky0 = real ? C(f.fog) : C(f.sky[0]); t.sky1 = real ? C('#8fb7e0') : C(f.sky[1]);
     t.fog = C(f.fog); t.fogNear = f.fogNear; t.fogFar = f.fogFar;
     t.hemiSky = C(f.hemi[0]); t.hemiGround = C(f.hemi[1]); t.hemiI = f.hemi[2];
     t.sunC = C(f.sun[0]); t.sunI = f.sun[1]; t.sunDir = new THREE.Vector3(...f.sun[2]).normalize();
@@ -407,7 +577,34 @@ export class Map3D {
     t.thermal = f.mode === 1 ? 1 : 0; t.clay = f.mode === 2 ? 1 : 0;
     t.dust = f.emissive || f.mode === 1 ? 0.8 : (f.key === 'golden' ? 0.35 : 0.0);
     t.exposure = f.exposure || 1;
+    t.flat = f.flat; t.win = f.win; t.night = f.nightWin; t.env = 0;
+    t.lit = C(f.key === 'neon' ? '#ff5ccf' : '#ffc987');
+    t.lamps = f.key === 'neon' ? 1 : f.key === 'golden' ? 0.35 : 0;
+    if (real) this.realLight(t);
     return t;
+  }
+
+  // 실제 태양 고도에 맞춘 햇빛 · 하늘빛 · 안개 · 밤
+  realLight(t) {
+    const C = (c) => new THREE.Color(c);
+    const st = this.skySys.update();
+    const n = st.night, w = st.warm, day = 1 - n;
+    const alt = st.alt;
+    const lowSun = st.sunDir.clone();
+    lowSun.y = Math.max(0.12, lowSun.y);
+    t.sunDir = n > 0.55 ? new THREE.Vector3(-0.35, 0.8, 0.45).normalize() : lowSun.normalize();
+    t.sunC = n > 0.55 ? C('#8fa6ff') : C('#fff4e4').lerp(C('#ff9f5a'), w);
+    t.sunI = n > 0.55 ? 0.28 : 3.2 * clamp((alt + 2) / 16, 0.18, 1);
+    t.hemiSky = C('#cfe0f5').lerp(C('#f2b78e'), w * 0.45).lerp(C('#23304f'), n);
+    t.hemiGround = C('#6d665a').lerp(C('#141418'), n);
+    t.hemiI = 1.05 * day + 0.5 * n;
+    t.fog = this.skySys.horizonColor();
+    t.sky0 = t.fog.clone(); t.sky1 = C('#8fb7e0').lerp(C('#0a0f22'), n);
+    t.fogNear = 1100 - n * 300; t.fogFar = 4200 - n * 1200;
+    t.exposure = 0.95 + n * 0.05 + w * 0.05;
+    t.bloom = 0.08 + n * 0.32;
+    t.night = n; t.env = 1; t.lamps = n;
+    t.vig = 0.22 + n * 0.12;
   }
 
   applyMix(a, b, k) {
@@ -444,10 +641,18 @@ export class Map3D {
     g.uTint.value.copy(a.tint).lerp(b.tint, k);
     g.uPaper.value = L(a.paper, b.paper);
     g.uGrid.value = L(a.grid, b.grid);
-    this.uniforms.uThermal.value = L(a.thermal, b.thermal);
-    this.uniforms.uClay.value = L(a.clay, b.clay);
+    const u = this.uniforms;
+    u.uThermal.value = L(a.thermal, b.thermal);
+    u.uClay.value = L(a.clay, b.clay);
+    u.uFlat.value = L(a.flat, b.flat);
+    u.uWin.value = L(a.win, b.win);
+    u.uNight.value = L(a.night, b.night);
+    u.uEnv.value = L(a.env, b.env);
+    u.uLitCol.value.copy(a.lit).lerp(b.lit, k);
     if (this.dust) this.dust.material.opacity = L(a.dust, b.dust);
     this.renderer.toneMappingExposure = L(a.exposure, b.exposure);
+    this.night = L(a.lamps, b.lamps);
+    this.city?.setNight(this.night);
     for (const pin of this.pins.values()) {
       if (pin.mesh) pin.mesh.material.emissiveIntensity = 0.35 + (b.bloom || 0) * 0.6;
     }
@@ -487,12 +692,7 @@ export class Map3D {
   setDim(ids) {
     const set = ids ? new Set(ids) : null;
     this.pinDim = set ? new Set([...this.pins.keys()].filter((k) => !set.has(k))) : null;
-    for (const [pid, p] of this.pins) {
-      const dim = set && !set.has(pid);
-      p.el.classList.toggle('dim', !!dim);
-      if (p.mesh) p.mesh.visible = !dim;
-      p.ring.visible = !dim;
-    }
+    for (const [pid, p] of this.pins) p.el.classList.toggle('dim', !!(set && !set.has(pid)));
   }
   next(dir = 1) {
     const ids = [...this.pins.keys()].sort((a, b) => a - b);
@@ -508,7 +708,7 @@ export class Map3D {
     const ndc = new THREE.Vector2(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
     const rc = this.raycaster || (this.raycaster = new THREE.Raycaster());
     rc.setFromCamera(ndc, this.camera);
-    const targets = [...this.pinMeshes, ...[...this.pins.values()].map((p) => p.spot).filter(Boolean)];
+    const targets = [...this.pinMeshes.filter((m) => m.visible), ...[...this.pins.values()].map((p) => p.spot).filter(Boolean)];
     const hit = rc.intersectObjects(targets, false)[0];
     return hit ? hit.object.userData.pid : null;
   }
@@ -555,6 +755,11 @@ export class Map3D {
     return w;
   }
   get walking() { return !!this.walker?.active; }
+
+  // 사진 찍기 — 다음 프레임을 그린 직후 캔버스를 이미지로
+  capture() {
+    return new Promise((resolve) => { this.shotCb = resolve; });
+  }
 
   /* ── 카메라 조작 (키보드 · 제스처 · TD 공통) ───────── */
   touched() { this.lastInput = performance.now(); this.controls.autoRotate = false; }
@@ -647,6 +852,11 @@ export class Map3D {
       const k = clamp((now - this.ftween.t0) / this.ftween.dur, 0, 1);
       this.applyMix(this.ftween.from, this.ftween.to, ease(k));
       if (k >= 1) this.ftween = null;
+    } else if (this.isReal && this.timeKey === 'live' && now - (this.lastRealUpdate || 0) > 60000) {
+      // ‘지금’ 시간대는 1분마다 해 위치를 다시 계산
+      this.lastRealUpdate = now;
+      this.skySys.update(true);
+      this.ftween = { from: this.snapshot(), to: this.targetOf(FILTERS[this.filter].scene), t0: now, dur: 4000 };
     }
     if (this.walker?.active) {
       this.tween = null;
@@ -664,17 +874,22 @@ export class Map3D {
       if (this.touring && !this.tween) { this.orbit(dt * 0.12, 0); this.lastInput = now - 1000; }
       this.controls.update();
     }
+    // 하늘은 카메라를 따라다님 (항상 멀리)
+    if (this.skySys.active) { this.skySys.sky.position.copy(this.camera.position); this.skySys.stars.position.copy(this.camera.position); }
     this.uniforms.uTime.value = time;
     this.grade.uniforms.uTime.value = time;
+    const walking = this.walking;
     for (const [pid, p] of this.pins) {
+      const show = !walking && !this.pinDim?.has(pid);
       if (p.mesh) {
+        p.mesh.visible = show;
         const sel = pid === this.selectedId || pid === this.hoverId;
         p.mesh.position.y = p.mesh.userData.baseY + Math.sin(time * 2 + pid) * 1.6 + (sel ? 4 : 0);
         p.mesh.rotation.y += dt * (sel ? 2.4 : 0.6);
-        const base = this.walking ? 0.6 : 1.4;
-        const sc = sel ? base * 1.5 : base;
+        const sc = sel ? 2.1 : 1.4;
         p.mesh.scale.lerp(new THREE.Vector3(sc, sc, sc), 0.15);
       }
+      p.ring.visible = show;
       const ph = (time * 0.6 + pid * 0.37) % 1;
       const rs = 1 + ph * (pid === this.selectedId ? 3.2 : 1.8);
       p.ring.scale.set(rs, 1, rs);
@@ -685,7 +900,12 @@ export class Map3D {
       for (let i = 0; i < a.count; i++) { let y = a.getY(i) + dt * (4 + (i % 7)); if (y > 200) y = 0; a.setY(i, y); }
       a.needsUpdate = true;
     }
+    if (this.city?.group.visible) {
+      const focus = walking ? { x: this.walker.pos.x, z: this.walker.pos.z, isPlayer: true } : { x: this.controls.target.x, z: this.controls.target.z };
+      this.city.update(dt, time, focus, walking);
+    }
     this.composer.render(dt);
+    if (this.shotCb) { const cb = this.shotCb; this.shotCb = null; cb(this.renderer.domElement.toDataURL('image/jpeg', 0.92)); }
     this.labelRenderer.render(this.scene, this.camera);
     if (now - (this.lastDeclutter || 0) > 120) { this.lastDeclutter = now; this.declutter(); }
   }
@@ -711,7 +931,7 @@ export class Map3D {
     }
     for (const el of this.lmEls || []) {
       const r = el.getBoundingClientRect();
-      el.style.opacity = placed.some((q) => r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top) ? '0' : '1';
+      el.style.opacity = this.walking || placed.some((q) => r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top) ? '0' : '1';
     }
   }
 }

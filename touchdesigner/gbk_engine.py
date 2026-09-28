@@ -19,7 +19,7 @@ import sys
 import threading
 import time
 
-FILTER_NAMES = ['파스텔 데이', '미드나잇 네온', '블루프린트', '페이퍼 스케치', '골든아워', '공부 히트맵', '클레이 토이']
+FILTER_NAMES = ['리얼 스트리트', '파스텔 데이', '미드나잇 네온', '블루프린트', '페이퍼 스케치', '골든아워', '공부 히트맵', '클레이 토이']
 POSE_LABEL = {'none': '손', 'open': '손바닥', 'point': '가리키기', 'pinch': '핀치', 'fist': '주먹',
               'victory': '브이', 'thumbs': '좋아요'}
 TIP = [4, 8, 12, 16, 20]
@@ -192,6 +192,8 @@ class Engine:
             self.set_filter(m.get('index', m.get('filter')), echo=False)
         if m.get('mode'):
             self.mode = m['mode']
+        if t == 'time':
+            self.status(f"시간대 · {m.get('key', '')}")
         if t == 'walkstate':
             self.walk = m
             if m.get('on'):
@@ -218,7 +220,7 @@ class Engine:
         self.label = s
         t = op('hud_text')
         if t is not None:
-            t.par.text = f'공부각 × TD  |  필터 {self.filter + 1}/7 {FILTER_NAMES[self.filter]}  |  {s}  |  웹 {len(self.clients)}'
+            t.par.text = f'공부각 × TD  |  필터 {self.filter + 1}/{len(FILTER_NAMES)} {FILTER_NAMES[self.filter]}  |  {s}  |  웹 {len(self.clients)}'
 
     # ── TD 키보드로 캐릭터 조종 (TD 창이 선택돼 있을 때) ──
     def key(self, k, down):
@@ -226,7 +228,8 @@ class Engine:
         if down:
             self.keys.add(k)
             once = {'space': {'type': 'jump'}, 'v': {'type': 'view'}, 'g': {'type': 'walk'}, 'tab': {'type': 'target', 'dir': 1},
-                    'n': {'type': 'autowalk'}, 'm': {'type': 'mode', 'mode': 'map' if self.mode != 'map' else 'web'}}
+                    'n': {'type': 'autowalk'}, 'm': {'type': 'mode', 'mode': 'map' if self.mode != 'map' else 'web'},
+                    'l': {'type': 'time', 'key': 'next'}, 'o': {'type': 'outfit'}, 'k': {'type': 'photo'}}
             if k in once:
                 self.send(once[k])
             elif k in ('right', '.'):

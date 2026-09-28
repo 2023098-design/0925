@@ -7,6 +7,8 @@
      cardHTML            : 카드 한 장 (photo null → 회색 일러스트 박스)
    ──────────────────────────────────────────────────────────── */
 import { FILTERS, applyWebFilter } from './filters.js';
+import { TIME_PRESETS, sunPosition } from './sun.js';
+import { StreetSound } from './sound.js';
 
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
@@ -28,7 +30,7 @@ let state = {
   tags: [],
   sortBy: 'rating',
   mode: 'web',
-  filter: LS.get('gbk_filter', 0),
+  filter: LS.get('gbk_filter2', 0),
   selectedId: null,
   writing: false,
   user: LS.get('gbk_user', null),
@@ -69,6 +71,7 @@ async function load() {
     render();
     renderStats();
     renderPick();
+    renderHeroBoard();
     if (map) map.updateData(state.places, state.geo, statsMap);
     route();
   }
@@ -235,6 +238,44 @@ function renderPick() {
   el.innerHTML = `<span class="ico">${catOf(p).e}</span>
     <p><strong>오늘의 공부각 · ${esc(p.name)}</strong><br>${why} ${esc(p.category)} · ${s.avg ? `★ ${s.avg.toFixed(1)} · 리뷰 ${s.count}개` : '첫 리뷰를 남겨 주세요'}</p>
     <button class="btn sm" data-open="${p.id}">자세히 보기</button>`;
+}
+
+/* ── 히어로 보드 — 지금 열려 있는 공간 · 해 지는 시각 (3D 이미지 대신) ─── */
+function renderHeroBoard() {
+  const now = new Date();
+  $('#hbClock').textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const sun = sunState(now);
+  $('#hbSun').textContent = sun;
+  if (state.loading || state.error || !state.places.length) return;
+  const rows = state.places.map((p) => ({ p, s: statsOf(p), o: openInfo(p.hours) }))
+    .sort((a, b) => (b.o.open - a.o.open) || nullLast(a.s.avg, b.s.avg) || b.s.count - a.s.count);
+  const open = rows.filter((r) => r.o.open);
+  $('#hbList').innerHTML = rows.slice(0, 5).map(({ p, s, o }, i) => {
+    const until = o.known && o.open ? (o.label === '24시간 운영' ? '24시간' : `~${p.hours.split('-')[1].trim()}`) : (o.known ? '영업 종료' : '시간 정보 없음');
+    const w = s.avg === null ? 0 : (s.avg / 5) * 100;
+    return `<li style="--c:${catOf(p).c};--i:${i}" data-open="${p.id}" tabindex="0">
+      <span class="n">${catOf(p).e}</span>
+      <span class="t"><b>${esc(p.name)}</b><small><em class="${o.open ? 'on' : ''}"></em>${esc(until)} · ${esc(p.category)}</small></span>
+      <span class="r">${s.avg === null ? '<small>리뷰 없음</small>' : `<b>★ ${s.avg.toFixed(1)}</b><i style="--w:${w}%"></i>`}</span></li>`;
+  }).join('');
+  $('#hbFoot').innerHTML = `<span><b>${open.length}</b>곳 영업 중 · 24시간 <b>${rows.filter((r) => r.o.label === '24시간 운영').length}</b>곳</span>
+    <button class="btn sm" data-go="map">🚶 거리 걸어서 찾아가기</button>`;
+}
+// 성신여대 기준 해 뜨고 지는 시각까지 (sky.js 의 태양 고도 계산 사용)
+const sunPosFn = sunPosition;
+function sunState(now) {
+  if (!sunPosFn) return '';
+  const alt = sunPosFn(now).alt;
+  let t = new Date(now);
+  const up = alt > -0.8;
+  for (let m = 0; m < 24 * 60; m += 5) {
+    t = new Date(now.getTime() + m * 60000);
+    if ((sunPosFn(t).alt > -0.8) !== up) break;
+  }
+  const mins = Math.round((t - now) / 60000);
+  const hh = Math.floor(mins / 60), mm = mins % 60;
+  const left = hh ? `${hh}시간 ${mm}분` : `${mm}분`;
+  return up ? `☀️ 해 지기까지 ${left}` : `🌙 해 뜨기까지 ${left}`;
 }
 
 /* ── 태그 · 분류 컨트롤 ─────────────────────────────────── */
@@ -445,6 +486,7 @@ async function ensureMap() {
     map = m;
     if (m.filter !== state.filter) m.setFilter(state.filter, false);
     m.setActive(state.mode === 'map');
+    syncTimeDock();
     return m;
   })().catch((e) => {
     console.error(e);
@@ -504,7 +546,8 @@ function setFilter(i, { dir = 1, source = 'ui', silent = false } = {}) {
   i = ((i % n) + n) % n;
   if (i === state.filter && source !== 'init') return;
   state.filter = i;
-  LS.set('gbk_filter', i);
+  LS.set('gbk_filter2', i);
+  document.body.classList.toggle('real', FILTERS[i].key === 'real');
   const f = FILTERS[i];
   if (source !== 'init') {
     const w = $('#wipe');
@@ -619,7 +662,7 @@ const hover = { el: null, x: 0, y: 0 };
 function hoverTarget(x, y) {
   const el = document.elementFromPoint(x, y);
   if (!el) return null;
-  return el.closest('.card, .map-list li, button, a, .pin-label, input, select, label, .hero-visual') || el;
+  return el.closest('.card, .map-list li, .hb-list li, button, a, .pin-label, input, select, label') || el;
 }
 function onInput(e) {
   const W = innerWidth, H = innerHeight;
@@ -706,6 +749,15 @@ function onInput(e) {
       // TouchDesigner 가 키 입력을 흉내 낼 때 — { type:'key', key:'ArrowLeft' }
       document.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, bubbles: true }));
       break;
+    case 'time':
+      setTime(e.key || 'next');
+      break;
+    case 'outfit':
+      changeOutfit();
+      break;
+    case 'photo':
+      togglePhoto();
+      break;
     case 'pose':
       if (e.source === 'td') $('#hudSrc').textContent = 'TouchDesigner';
       break;
@@ -722,6 +774,7 @@ function onKey(e) {
     if (typing) { e.target.blur(); return; }
     if ($('#tagDD').classList.contains('open')) { $('#tagDD').classList.remove('open'); return; }
     if (sheet.classList.contains('on')) { closeSheet(); return; }
+    if (document.body.classList.contains('photo')) { togglePhoto(false); return; }
     if (map?.walking) { toggleWalk(false); return; }
     if (map?.touring) { map.stopTour(); $('#btnTour').setAttribute('aria-pressed', 'false'); }
     return;
@@ -750,6 +803,7 @@ function onKey(e) {
   }
   // 3D 지도
   if (!map) return;
+  if (document.body.classList.contains('photo') && k === 'Enter') { savePhoto(); return; }
   if (k === 'g' || k === 'G') { toggleWalk(); return; }
   if (map.walking) {
     const w = map.walker;
@@ -760,8 +814,14 @@ function onKey(e) {
     if (k === 'n' || k === 'N') { toggleAuto(); return; }
     if (k === 'Tab') { e.preventDefault(); nextTarget(e.shiftKey ? -1 : 1); return; }
     if (k === 'Enter') { const id = w.arrived || w.target || w.nearest?.id; if (id) openPlace(id, { fly: false }); return; }
+    if (k === 'o' || k === 'O') { changeOutfit(); return; }
+    if (k === 'k' || k === 'K') { togglePhoto(); return; }
+    if (k === 'b' || k === 'B') { toggleSound(); return; }
+    if (k === 'l' || k === 'L') { setTime('next'); return; }
     return;
   }
+  if (k === 'l' || k === 'L') { setTime('next'); return; }
+  if (k === 'k' || k === 'K') { togglePhoto(); return; }
   const movement = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D', 'q', 'e', 'Q', 'E', 'z', 'x', 'Z', 'X', '+', '-', '=', 'PageUp', 'PageDown'];
   if (movement.includes(k)) { e.preventDefault(); held.add(k.length === 1 ? k.toLowerCase() : k); map.stopTour(); $('#btnTour').setAttribute('aria-pressed', 'false'); return; }
   if (k === 'Tab') { e.preventDefault(); const id = map.next(e.shiftKey ? -1 : 1); if (id) openPlace(id); return; }
@@ -815,20 +875,26 @@ async function toggleWalk(on, opts = {}) {
     const m = await ensureMap();
     if (!m) return;
     toast('🚶 캐릭터를 불러오는 중…');
-    const w = await m.ensureWalker({ onFrame: walkFrame, onArrive });
+    avatarOf = (await import('./walker.js')).avatarURL;
+    const w = await m.ensureWalker({ onFrame: walkFrame, onArrive, onStamp, onShop, onStep: (run, surf) => sound.step(run, surf) });
     const at = opts.at ? m.pins.get(opts.at)?.anchor : null;
     w.enter({ at: at ? w.freeNear(at.x + 25, at.z + 25, 90) : null, target: opts.target });
     if (!opts.keepSheet) closeSheet();
     document.body.classList.add('walking');
+    document.body.classList.remove('hints-off');
+    clearTimeout(toggleWalk.ht); toggleWalk.ht = setTimeout(() => document.body.classList.add('hints-off'), 12000);
     $('#walkUi').hidden = false;
     $('#btnWalk').setAttribute('aria-pressed', 'true');
     buildCompass();
     syncWalkButtons();
-    toast(opts.target ? `🧭 ${placeName(opts.target)} 까지 길을 안내할게요 — N 으로 자동 걷기` : '🚶 WASD 로 걸어요 · V 1인칭/3인칭 · Tab 목적지');
+    syncWalkStats();
+    $('#walkAvatar').src = avatarOf(w.outfit);
+    toast(opts.target ? `🧭 ${placeName(opts.target)} 까지 길을 안내할게요 — N 으로 자동 걷기` : '🚶 WASD 걷기 · Shift 달리기 · V 시점 · Tab 목적지 · O 옷 바꾸기');
     sendTD({ type: 'walkstate', on: true, view: w.view });
   } else if (map?.walking) {
     map.walker.exit();
     held.clear();
+    if (document.body.classList.contains('photo')) togglePhoto(false);
     document.body.classList.remove('walking');
     $('#walkUi').hidden = true;
     $('#btnWalk').setAttribute('aria-pressed', 'false');
@@ -868,7 +934,7 @@ function nextTarget(dir = 1) {
 function syncWalkButtons() {
   const w = map?.walker;
   if (!w) return;
-  $('#btnView span').textContent = w.view === 'first' ? '1인칭' : '3인칭';
+  $('#btnView .lb').textContent = w.view === 'first' ? '1인칭' : '3인칭';
   $('#btnAuto').setAttribute('aria-pressed', String(w.auto));
 }
 function buildCompass() {
@@ -929,24 +995,105 @@ function walkFrame(w) {
     const name = esc(placeName(id));
     let html;
     if (w.arrived) html = `🎉 <b>${esc(placeName(w.arrived))}</b> 도착! <button data-open="${w.arrived}">상세 보기 ⏎</button>`;
-    else if (w.target) html = `🧭 목적지 <b>${name}</b> ${arrow} ${Math.round(br.dist)}m · 걸어서 약 ${Math.max(1, Math.round(br.dist / 4.2 / 60 * 1.3))}분${w.auto ? ' · 자동 걷기 중' : ''}`;
+    else if (w.target) html = `🧭 목적지 <b>${name}</b> ${arrow} ${Math.round(br.dist)}m · 걸어서 약 ${Math.max(1, Math.round(br.dist / 1.3 / 60))}분${w.auto ? ' · 자동 걷기 중' : ''}`;
     else html = `📍 가장 가까운 곳 <b>${name}</b> ${arrow} ${Math.round(br.dist)}m`;
     if (panel.dataset.html !== html) { panel.innerHTML = html; panel.dataset.html = html; }
     panel.classList.toggle('arrived', !!w.arrived);
   }
   const mm = $('#minimap');
   w.drawMinimap(mm.getContext('2d'), mm.width);
+  // 지금 걷는 길 · 앞에 있는 가게
+  if (w.roadName && $('#roadName').textContent !== w.roadName) { $('#roadName').textContent = w.roadName; $('#roadSign').classList.add('on'); }
+  const shop = w.shopNear;
+  const st = $('#shopTag');
+  const sk = shop ? shop.k : '';
+  if (st.dataset.k !== sk) {
+    st.dataset.k = sk;
+    st.innerHTML = shop ? `<i style="background:${SHOP_COL[shop.cat] || '#555'}"></i><b>${esc(shop.name)}</b><small>${esc(CATN[shop.cat] || '가게')}</small>` : '';
+    st.classList.toggle('on', !!shop);
+  }
+  if (sound.on && map.city) {
+    let cd = 99;
+    for (const c of map.city.traffic) if (c.x !== undefined) cd = Math.min(cd, Math.hypot(c.x - w.pos.x, c.z - w.pos.z));
+    sound.update(cd, map.night);
+  }
   if ($('#btnAuto').getAttribute('aria-pressed') !== String(w.auto)) syncWalkButtons();
   const now = performance.now();
   if (now - walkStateT > 1000) {
     walkStateT = now;
-    sendTD({ type: 'walkstate', on: true, view: w.view, nearest: placeName(w.nearest?.id), dist: Math.round(w.nearest?.dist || 0), target: placeName(w.target), arrived: placeName(w.arrived) });
+    sendTD({ type: 'walkstate', on: true, view: w.view, road: w.roadName, nearest: placeName(w.nearest?.id), dist: Math.round(w.nearest?.dist || 0), target: placeName(w.target), arrived: placeName(w.arrived) });
   }
 }
 function onArrive(id) {
   if (!id) return;
   pop('🎉', `${placeName(id)} 도착!`);
   map.select(id, false);
+}
+// 공간 스탬프 · 가게 도감
+const SHOP_COL = { f: '#c0392b', c: '#6b4a2f', b: '#5b2d82', k: '#d4901a', s: '#1f6fb2', h: '#c9507f', p: '#2e8b57', m: '#2f3a4a', g: '#3a4f8f' };
+const CATN = { f: '음식점', c: '카페', b: '술집', k: '빵·디저트', s: '편의점', h: '미용실', p: '약국', m: '쇼핑', g: '동네 명소' };
+function onStamp(id, n) {
+  syncWalkStats();
+  setTimeout(() => toast(`🏅 스탬프 ${n}/${map.pins.size} · ${placeName(id)} 방문 도장을 찍었어요`), 900);
+}
+function onShop(s, n, total) {
+  syncWalkStats();
+  if (n % 5 === 0 || n === total) toast(`🏪 동네 가게 ${n}/${total}곳 발견!`);
+}
+function syncWalkStats() {
+  const w = map?.walker;
+  if (!w) return;
+  $('#stampN').textContent = `${[...w.stamps].filter((id) => map.pins.has(id)).length}/${map.pins.size}`;
+  $('#shopN').textContent = `${[...w.found].filter((n) => map.city?.shopNames.has(n)).length}/${map.city?.shopNames.size || 0}`;
+}
+let avatarOf = () => '';
+function changeOutfit() {
+  if (!map?.walking) return;
+  const o = map.walker.setOutfit();
+  $('#walkAvatar').src = avatarOf(o);
+  pop('👕', `옷차림 · ${o.n}`);
+}
+// 사진 모드 — 화면의 버튼 · 안내를 모두 숨기고 풍경만
+function togglePhoto(on) {
+  if (state.mode !== 'map' || !map) return;
+  on = on ?? !document.body.classList.contains('photo');
+  document.body.classList.toggle('photo', on);
+  if (on) toast('📷 사진 모드 · Enter 또는 버튼으로 저장, Esc 로 나가기');
+}
+async function savePhoto() {
+  if (!map) return;
+  const url = await map.capture();
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `공부각-성신여대-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}.jpg`;
+  a.click();
+  const f = $('#photoFlash');
+  f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+}
+// 시간대 (리얼 스트리트)
+function setTime(key) {
+  if (!map) return;
+  if (FILTERS[state.filter].key !== 'real') { toast('🕐 시간대는 ‘리얼 스트리트’ 필터에서 바꿀 수 있어요'); return; }
+  const k = map.setTime(key);
+  syncTimeDock();
+  const p = TIME_PRESETS.find((x) => x.key === k);
+  pop(p.emoji, `${p.label}${k === 'live' ? ' · 실제 해 위치' : ''}`);
+  sendTD({ type: 'time', key: k });
+}
+function syncTimeDock() {
+  const cur = map?.timeKey || 'live';
+  const cp = TIME_PRESETS.find((p) => p.key === cur);
+  $('#btnTime').firstChild.textContent = cp.emoji;
+  $('#btnTime .lb').textContent = cp.label;
+  $('#timeDock').innerHTML = TIME_PRESETS.map((p) => `<button data-time="${p.key}" aria-pressed="${p.key === cur}" title="${p.label} (L)">${p.emoji}<span>${p.label}</span></button>`).join('');
+}
+const sound = new StreetSound();
+function toggleSound() {
+  const on = sound.toggle();
+  $('#btnSound').setAttribute('aria-pressed', String(on));
+  $('#btnSound .lb').textContent = on ? '소리 켬' : '소리';
+  $('#btnSound').firstChild.textContent = on ? '🔊' : '🔈';
+  toast(on ? '🔊 거리 소리 켜짐 (발소리 · 차 소리)' : '🔈 소리 꺼짐');
 }
 
 /* ── 라우팅 ─────────────────────────────────────────────── */
@@ -1015,9 +1162,11 @@ function bind() {
     const fs = t.closest('[data-fstep]');
     if (fs) { const d = +fs.dataset.fstep; setFilter(state.filter + d, { dir: d }); return; }
     if (t.closest('[data-open-help]')) { $('#helpDlg').showModal(); }
+    const tm = t.closest('[data-time]');
+    if (tm) { setTime(tm.dataset.time); return; }
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && e.target.matches('.map-list li, .hero-visual')) e.target.click();
+    if (e.key === 'Enter' && e.target.matches('.map-list li, .hb-list li')) e.target.click();
   });
   document.addEventListener('submit', (e) => {
     if (e.target.id === 'writeForm') { e.preventDefault(); submitReview(e.target); }
@@ -1041,6 +1190,12 @@ function bind() {
   $('#btnView').addEventListener('click', () => toggleView());
   $('#btnAuto').addEventListener('click', toggleAuto);
   $('#btnTarget').addEventListener('click', () => nextTarget(1));
+  $('#btnOutfit').addEventListener('click', changeOutfit);
+  $('#btnTime').addEventListener('click', () => setTime('next'));
+  $('#btnPhoto').addEventListener('click', () => togglePhoto());
+  $('#btnSound').addEventListener('click', toggleSound);
+  $('#btnShot').addEventListener('click', savePhoto);
+  $('#btnPhotoExit').addEventListener('click', () => togglePhoto(false));
   $('#btnReset').addEventListener('click', () => map?.reset());
   $('#btnZoomIn').addEventListener('click', () => map?.zoomBy(0.75));
   $('#btnZoomOut').addEventListener('click', () => map?.zoomBy(1.33));
@@ -1058,6 +1213,8 @@ buildFilterDock();
 syncLogin();
 drawPomo();
 requestAnimationFrame(keyLoop);
+renderHeroBoard();
+setInterval(renderHeroBoard, 30000);
 load().then(() => { buildControls(); renderMapList(); });
 if (new URLSearchParams(location.search).has('td')) toggleTD();
 

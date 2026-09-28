@@ -1,4 +1,4 @@
-// 공부각 × TouchDesigner — 카메라 필터 (웹의 지도 디자인 필터와 같은 7가지)
+// 공부각 × TouchDesigner — 카메라 필터 (웹의 지도 디자인 필터와 같은 8가지 · 순서도 js/filters.js 와 같음)
 // uFilter 현재 필터 · uPrev 이전 필터 · uMix 0→1 전환 · uTime 초
 uniform float uFilter;
 uniform float uPrev;
@@ -39,6 +39,13 @@ vec3 look(int f, vec2 uv) {
   float l = luma(c);
   float e = edge(uv);
   float vig = 1.0 - smoothstep(0.35, 0.95, distance(uv, vec2(0.5)));
+  if (f == 0) {            // 리얼 스트리트 — 필름 느낌의 자연스러운 색
+    vec3 r = mix(vec3(l), c, 1.08);
+    r = r * 1.04 - 0.015;
+    r = mix(r, r * vec3(1.03, 1.0, 0.95), smoothstep(0.4, 0.9, l));
+    return r * mix(0.82, 1.0, vig);
+  }
+  f -= 1;
   if (f == 0) {            // 파스텔 데이
     vec3 p = mix(c, vec3(l), 0.35);
     p = p * 0.8 + 0.22;

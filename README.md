@@ -5,9 +5,9 @@
 
 **▶ 배포 주소: https://2023098-design.github.io/0925/**
 
-| 웹 목록 | 3D 지도 (Blender) | 지도 디자인 필터 7종 |
+| 웹 목록 | 3D 지도 (Blender) · 리얼 스트리트 | 지도 디자인 필터 8종 |
 |---|---|---|
-| 검색 · 태그 · 분류 · 정렬 · 상세 · 리뷰 작성 | 성신여대입구역 ~ 수정캠퍼스 반경 560m | 손바닥을 좌우로 휙 → 필터 변경 |
+| 검색 · 태그 · 분류 · 정렬 · 상세 · 리뷰 작성 · 지금 영업 중 보드 | 성신여대입구역 ~ 수정캠퍼스 반경 560m, 실제 건물 윤곽 · 층수 · 가게 간판 | 손바닥을 좌우로 휙 → 필터 변경 |
 
 ---
 
@@ -47,7 +47,7 @@
 
 ## 🚶 걷기 모드 — 캐릭터로 거리 돌아다니기
 
-3D 지도에서 `G`(또는 🚶 버튼, 상세 화면의 **여기로 걸어가기**)를 누르면 Blender 로 만든 캐릭터가 성신여대입구역 앞에 나타납니다.
+3D 지도에서 `G`(또는 🚶 버튼, 상세 화면의 **여기로 걸어가기**)를 누르면 「성신여대 픽셀 거리」 스타일의 블록 캐릭터가 성신여대입구역 1번 출구 앞에 나타납니다.
 
 | | 키보드 · 마우스 | 손 제스처 (카메라 · TouchDesigner) |
 |---|---|---|
@@ -57,20 +57,29 @@
 | 점프 | `Space` | |
 | 목적지 고르기 · 자동 걷기 | `Tab` · `N` | |
 | 상세 보기 | `Enter` (도착하면 🎉 알림) | 🤏 핀치로 라벨 클릭 |
+| 옷차림 바꾸기 (셔츠 · 니트 · 후디 · 카디건) | `O` | |
+| 시간대 (지금 · 아침 · 낮 · 노을 · 밤) | `L` | |
+| 사진 모드 · 저장 | `K` · `Enter` | |
+| 거리 소리 (발소리 · 차 소리) | `B` | |
 | 걷기 끝내기 | `G` / `Esc` | |
 
 - 추천 공간마다 **빛기둥**이 서 있어 거리에서도 위치가 보여요
 - 위쪽 **나침반**에 가까운 공간의 방향과 거리가, 왼쪽 아래 **미니맵**(Blender 탑뷰 렌더)에 내 위치와 공간들이 표시됩니다
 - **목적지**를 고르면 길을 따라 발자국 점이 생기고(격자 A* 길찾기), `N` 으로 자동으로 걸어가요
-- 건물 · 성북천은 통과할 수 없고, 다리는 건널 수 있어요
+- 건물 · 성북천은 통과할 수 없고, 다리는 건널 수 있어요. 가로등 · 전봇대 · 가로수 · 주차된 차 · 달리는 차에도 부딪혀요
+- 보도(0.36m) · 차도(0.2m) 높이를 따라 연석을 오르내리고, 걸음마다 카메라가 살짝 흔들려요 (걷기 2.6m/s · 달리기 6.5m/s)
+- 왼쪽 위 파란 **도로명 표지판**에 지금 걷는 길 이름이, 가게 앞을 지나면 실제 간판 이름이 떠요
+- 🏅 **스탬프**: 추천 공간 입구에 도착하면 도장 (11곳) · 🏪 **동네 가게 도감**: 지나친 가게 모으기
+- 거리에는 걷는 행인 · 큰길을 달리는 차(사람이 앞에 있으면 멈춤) · 가로등 · 전선 · 간판 · 차양 · 지하철 출입구가 있어요
+- ‘리얼 스트리트’ 필터는 **성신여대의 실제 해 위치**로 하늘과 그림자를 그리고, 밤에는 창문 · 상가 · 간판 · 가로등에 불이 켜집니다. 나뭇잎 색은 계절(봄 벚꽃 · 가을 은행)을 따라요
 
 ## 지도 디자인 필터
 
 `js/filters.js` 한 곳에서 웹 화면 색(CSS 변수)과 3D 지도(재질 · 조명 · 안개 · 블룸 · 후처리 셰이더)를 함께 정의합니다. TouchDesigner 카메라 화면도 같은 순서의 필터(`touchdesigner/filters.glsl`)로 바뀝니다.
 
-| 0 | 1 | 2 | 3 | 4 | 5 | 6 |
-|---|---|---|---|---|---|---|
-| 🌸 파스텔 데이 | 🌃 미드나잇 네온 | 📐 블루프린트 | ✏️ 페이퍼 스케치 | 🌇 골든아워 | 🔥 공부 히트맵 | 🧸 클레이 토이 |
+| 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|
+| 🏙️ 리얼 스트리트 | 🌸 파스텔 데이 | 🌃 미드나잇 네온 | 📐 블루프린트 | ✏️ 페이퍼 스케치 | 🌇 골든아워 | 🔥 공부 히트맵 | 🧸 클레이 토이 |
 
 ‘공부 히트맵’은 공간별 평균 평점과 리뷰 수로 지도 위에 열 분포를 그립니다 — 리뷰를 쓰면 바로 바뀌어요.
 
@@ -80,19 +89,24 @@
 index.html              화면 (웹 목록 + 3D 지도 + 상세 시트 + 제스처 HUD)
 css/style.css           디자인 (필터별 CSS 변수)
 js/app.js               state → load() → render() · 검색/필터/정렬 · 상세 · 리뷰 · 로그인 · 입력 라우팅
-js/map3d.js             three.js 3D 지도 — GLB 로드, 필터 셰이더, 핀/라벨, 카메라 조작
+js/map3d.js             three.js 3D 지도 — GLB 로드, 외벽·창문·보도블록 셰이더, 필터, 핀/라벨, 카메라 조작
+js/sky.js · js/sun.js   실제 태양 위치 하늘 · 시간대 · 환경맵
+js/city.js              거리 소품 · 간판 · 차 · 행인 · 밤 조명 · 부딪힘 (data/street.json · assets/map/props.glb)
+js/person.js            블록 캐릭터 (내 캐릭터 · 행인)
+js/sound.js             Web Audio 거리 소리
 js/gestures.js          브라우저 손 제스처 (MediaPipe Hand Landmarker)
 js/td-bridge.js         TouchDesigner WebSocket 연결 (ws://localhost:9980)
-js/filters.js           지도 디자인 필터 7종
+js/filters.js           지도 디자인 필터 8종
 js/vendor/three/        three.js r165 (MIT) — 빌드 도구 없이 importmap 으로 사용
 seed/                   시드 JSON 3개 + 검사기 (node seed/check_seed.js)
 data/geo.json           공간 좌표 · 네이버지도 링크 (시드 필드 이름은 그대로 두기 위해 따로 둠)
 assets/map/sungshin_map.glb   Blender 가 만든 3D 지도 (Draco 압축)
-assets/map/character.glb      Blender 캐릭터 (관절 피벗 분리 → 웹에서 걷기 애니메이션)
-js/walker.js            걷기 모드 — 이동 · 충돌 · 1/3인칭 카메라 · 나침반 · 미니맵 · 길찾기
-images/                 Blender 렌더 — 히어로 이미지 · 공간 카드 사진
+assets/map/props.glb          Blender 거리 소품 (가로등 · 전봇대 · 가로수 · 차 · 스쿠터 · 출입구)
+js/walker.js            걷기 모드 — 이동 · 높이 · 충돌 · 1/3인칭 카메라 · 나침반 · 미니맵 · 길찾기 · 스탬프
+images/places/          Blender 렌더 — 공간 카드 사진
+tools/prepare_street.py 참고 자료(픽셀 거리) + OSM → blender/cache/street_src.json · data/street.json
 blender/build_map.py    OSM → Blender 3D 지도 → GLB · 썸네일 렌더 스크립트
-blender/build_character.py · render_minimap.py   캐릭터 GLB · 미니맵 렌더
+blender/build_props.py  거리 소품 GLB
 blender/sungshin_map.blend
 touchdesigner/          TouchDesigner 손 제스처 · 필터 네트워크
 server/                 Express 서버 뼈대 (W6 과제용, 그대로 둠)
@@ -111,9 +125,9 @@ node seed/check_seed.js  # 시드 검사 (함정 3개 유지 확인)
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P blender/build_map.py
 ```
 
-- 입력: `blender/cache/osm.json` (Overpass API, © OpenStreetMap contributors, ODbL) · `data/geo.json`
-- 건물 높이: `height` → `building:levels × 3.3m` → 용도·면적 기반 추정
-- OSM에 건물이 비어 있는 골목 블록에는 작은 상가 건물을 절차적으로 채웁니다 (`Buildings_Fill`)
+- 입력: `blender/cache/street_src.json`(실제 건물 윤곽 · 층수) · `blender/cache/osm.json` (Overpass API, © OpenStreetMap contributors, ODbL) · `data/street.json` · `data/geo.json`
+- 건물 높이: 층수 × 3.2m (+ 옥상 난간 · 물탱크 · 실외기 · 계단실), 도로 옆 1층은 상가
+- 도로: 차선 · 중앙선 · 횡단보도 · 보도(0.36m) · 연석, 소품은 `blender/build_props.py` → `assets/map/props.glb`
 - 공간이 들어 있는 건물은 `Spot_<id>`, 핀은 `Pin_<id>`, 라벨 위치는 `Anchor_<id>` 로 이름을 붙여 웹에서 찾습니다
 
 ## TouchDesigner 연결
@@ -145,10 +159,11 @@ node seed/check_seed.js  # 시드 검사 (함정 3개 유지 확인)
 | `{"type":"hold","pose":"victory"}` · `{"type":"mode","mode":"map"}` · `{"type":"key","key":"Tab"}` | 모드 전환 · 키 입력 |
 | `{"type":"joy","x":0,"y":1}` · `{"type":"turn","dx":-0.01}` | 🚶 캐릭터 이동 (조이스틱 −1~1) · 회전 |
 | `{"type":"walk"}` · `{"type":"view"}` · `{"type":"jump"}` · `{"type":"target","dir":1}` · `{"type":"autowalk"}` | 걷기 켜기/끄기 · 1/3인칭 · 점프 · 목적지 · 자동 걷기 |
+| `{"type":"time","key":"night"}` · `{"type":"outfit"}` · `{"type":"photo"}` | 시간대 (`live` `morning` `noon` `sunset` `night` `next`) · 옷 · 사진 모드 |
 
 웹 → TD: `{"type":"filter","index":3}` (키보드·버튼으로 바꾼 필터를 TD 카메라 필터에 반영) · `{"type":"walkstate","on":true,"view":"third","nearest":"…","dist":35}` (TD 화면 아래에 표시)
 
-**TouchDesigner 로 캐릭터 조종** — TD 카메라 앞에서 ☝️ 가리키면 화면 가운데에 조이스틱이 그려지고 캐릭터가 걸어요. TD 창을 선택한 상태에서는 키보드로도: `WASD` 걷기 · `Q` `E` 회전 · `Space` 점프 · `V` 시점 · `G` 걷기 켜기/끄기 · `Tab` 목적지 · `N` 자동 걷기 · `M` 웹↔3D · `←` `→` 필터
+**TouchDesigner 로 캐릭터 조종** — TD 카메라 앞에서 ☝️ 가리키면 화면 가운데에 조이스틱이 그려지고 캐릭터가 걸어요. TD 창을 선택한 상태에서는 키보드로도: `WASD` 걷기 · `Q` `E` 회전 · `Space` 점프 · `V` 시점 · `G` 걷기 켜기/끄기 · `Tab` 목적지 · `N` 자동 걷기 · `L` 시간대 · `O` 옷 · `K` 사진 · `M` 웹↔3D · `←` `→` 필터
 
 
 ## 프로젝트 규칙 (시드)
@@ -159,4 +174,4 @@ node seed/check_seed.js  # 시드 검사 (함정 3개 유지 확인)
 
 ---
 
-지도 데이터 © OpenStreetMap contributors (ODbL) · three.js (MIT) · MediaPipe (Apache-2.0) · 글꼴 Pretendard (OFL)
+지도 데이터 © OpenStreetMap contributors (ODbL) · 거리 참고: 「성신여대 픽셀 거리」 · three.js (MIT) · MediaPipe (Apache-2.0) · 글꼴 Pretendard (OFL)
