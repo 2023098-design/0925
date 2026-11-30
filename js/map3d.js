@@ -22,7 +22,8 @@ import { City } from './city.js';
 
 const MAP_URL = './assets/map/sungshin_map.glb';
 const RADIUS = 560;
-const HOME = { target: new THREE.Vector3(-10, 0, 40), dist: 1320, phi: 0.9, theta: -0.3 };
+// 처음 시점: 성신여대 정문 · 수정캠퍼스 쪽 (남쪽에서 북쪽을 바라봄)
+const HOME = { target: new THREE.Vector3(215, 0, -15), dist: 430, phi: 0.98, theta: 0.3 };
 const CAT_COLOR = { '스터디카페': '#7b61ff', '카페': '#ff6f91', '디저트카페': '#ffb347' };
 const CAT_EMOJI = { '스터디카페': '📚', '카페': '☕', '디저트카페': '🍧' };
 
@@ -45,6 +46,42 @@ const VCOL = new Set(['marks', 'roofx']);
 // 사진 텍스처 (assets/tex/) — A 아스팔트 · P 보도블록 · B 벽돌 · S 회벽 · G 잔디 · R 옥상
 const TEX_KEYS = ['A', 'P', 'B', 'S', 'G', 'R'];
 const TEX_FILES = { A: 'asphalt', P: 'pavers', B: 'brick', S: 'stucco', G: 'grass', R: 'roof' };
+
+// 실제 높이에 맞추기: 지도 데이터(OSM)에 층수가 없어 낮게 만들어진 캠퍼스 건물을 사진처럼 높게
+//   성신관 10층(약 31m). 수정관은 지도에서 한 덩어리로 이어져 있어 높이면 지붕이 비스듬해져서 색만 분홍으로
+const CAMPUS_TALL = [
+  { x0: 224, x1: 308, z0: -66, z1: -31, h: 31 },   // 성신관
+];
+function raiseCampus(mesh) {
+  mesh.updateWorldMatrix(true, false);
+  const g = mesh.geometry, pos = g.attributes.position, col = g.getAttribute('color');
+  const m = mesh.matrixWorld, inv = m.clone().invert();
+  const v = new THREE.Vector3();
+  // 상자마다 지금 지붕 높이를 찾아 비율로 늘림 (바닥은 그대로)
+  for (const b of CAMPUS_TALL) {
+    let top = 0;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(m);
+      if (v.x > b.x0 && v.x < b.x1 && v.z > b.z0 && v.z < b.z1) top = Math.max(top, v.y);
+    }
+    if (top < 4 || top >= b.h) continue;
+    const k = b.h / top;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(m);
+      if (v.x > b.x0 && v.x < b.x1 && v.z > b.z0 && v.z < b.z1) {
+        if (col) col.setY(i, 1);   // 층수 = 10층 (창문이 꼭대기까지)
+        if (v.y <= 0.5) continue;
+        v.y *= k;
+        v.applyMatrix4(inv);
+        pos.setXYZ(i, v.x, v.y, v.z);
+      }
+    }
+  }
+  pos.needsUpdate = true;
+  if (col) col.needsUpdate = true;
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+}
 
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -135,11 +172,15 @@ const SURF_MAIN = `
     float y = vWPos.y;
     float pr = fract(r * 13.7);
     vec3 fac = pr < .2 ? vec3(.63,.38,.3) : pr < .34 ? vec3(.72,.48,.36) : pr < .55 ? vec3(.87,.85,.8) : pr < .7 ? vec3(.81,.75,.65) : pr < .85 ? vec3(.67,.67,.65) : vec3(.5,.36,.3);
-    if (kind > .5) fac = mix(vec3(.6,.34,.27), vec3(.7,.43,.33), fract(r * 5.1));
+    // 성신여대 캠퍼스 건물: 사진처럼 흰 · 밝은 회색 콘크리트, 수정관 A·B·C 동(오른쪽 세 탑)은 분홍빛 석재
+    vec2 wp = vWPos.xz;
+    float sujeong = step(312., wp.x) * step(wp.x, 368.) * step(-52., wp.y) * step(wp.y, 50.);
+    float sungshin = step(220., wp.x) * step(wp.x, 312.) * step(-70., wp.y) * step(wp.y, -28.);
+    if (kind > .5) fac = mix(mix(vec3(.86, .86, .84), vec3(.78, .79, .8), step(.5, fract(r * 5.1))), vec3(.82, .68, .63), sujeong);
     fac = lin(fac);
     float u = vUv0.x;
     {
-      float isBrick = step(pr, .34) + step(.85, pr) + step(.5, kind);
+      float isBrick = (step(pr, .34) + step(.85, pr)) * step(kind, .5);
       vec2 wuv = mix(vec2(u, y), vWPos.xz, step(.5, abs(wn.y)));   // 윗면 · 아랫면은 위에서 본 좌표로 (늘어난 줄무늬 방지)
       vec3 brick = tx(uTexB, wuv / 1.65) * mix(.85, 1.1, fract(r * 3.7));
       vec3 stucco = fac * tx(uTexS, wuv / 3.2) / max(uMeanS * uMeanS, vec3(.05));
@@ -150,6 +191,9 @@ const SURF_MAIN = `
     float bay = 2.5 + fract(r * 7.1) * 1.7;
     float bu = u / bay, fwU = fwidth(bu);
     float ww = .4 + fract(r * 3.3) * .32;
+    float curtain = sungshin * step(.5, kind) * step(14., y);   // 성신관 위층 유리 커튼월
+    ww = mix(ww, .86, curtain);
+    if (kind > .5) ww = mix(ww, .5, 1. - curtain);
     float wx = smoothstep(ww * .5 + fwU, ww * .5 - fwU, abs(fract(bu) - .5));
     float wy = band(ffy, .3, .82, fwY);
     float blur = smoothstep(.12, .45, max(fwU, fwY));
@@ -164,6 +208,7 @@ const SURF_MAIN = `
     float lit = step(hc, .44);
     vec3 litC = mix(uLitCol, uLitCol * vec3(.8, .95, 1.35), step(.72, h21(cell + 7.)));
     vec3 glass = lin(vec3(.15, .19, .24)) * (.75 + .5 * h21(cell + 3.));
+    glass = mix(glass, lin(vec3(.38, .5, .52)) * (.85 + .3 * h21(cell + 3.)), curtain);
     glass = mix(glass, lin(vec3(.66, .63, .57)), step(.8, h21(cell + 11.)) * .55);
     // 창틀 (밝은 알루미늄) · 창턱 · 유리에 비친 하늘 그라데이션 — 사진 같은 창문
     float wxo = smoothstep((ww + .14) * .5 + fwU, (ww + .14) * .5 - fwU, abs(fract(bu) - .5));
@@ -364,6 +409,7 @@ export class Map3D {
     try { await this.city.load(); } catch (e) { console.warn('거리 소품을 불러오지 못했어요', e); this.city = null; }
     this.updateData(places, geo, stats);
     await this.loadRoutes();
+    this.buildCampus();
     this.setFilter(filterIndex, false);
     this.bindPointer();
     addEventListener('resize', () => this.resize());
@@ -392,6 +438,7 @@ export class Map3D {
           if (!role) return;
           o.userData.role = role;
           if (role === 'pin') { pinMeshes.push(o); return; }
+          if (role === 'bldCampus') raiseCampus(o);
           o.material = this.materialFor(role, o);
           o.castShadow = BUILDING_ROLES.has(role) || ['tree', 'trunk', 'station', 'roofx'].includes(role);
           o.receiveShadow = RECEIVERS.has(role) || BUILDING_ROLES.has(role);
@@ -698,6 +745,64 @@ export class Map3D {
     const off = new THREE.Vector3().setFromSphericalCoords(dist, 0.0005, 0);
     this.tween = { p0: this.camera.position.clone(), t0: this.controls.target.clone(), p1: c.clone().add(off), t1: c, s: performance.now(), dur: 1300 };
     this.touched();
+  }
+
+  /* ── 성신여대 수정캠퍼스: 타원 잔디 운동장 · 성신관 옥상 '성신여자대학교' 간판 ───── */
+  groundAt(x, z, from = 300) {
+    const rc = this.downRay || (this.downRay = new THREE.Raycaster());
+    rc.set(new THREE.Vector3(x, from, z), new THREE.Vector3(0, -1, 0));
+    const hit = rc.intersectObject(this.model, true)[0];
+    return hit ? hit.point.y : 0;
+  }
+  buildCampus() {
+    const g = new THREE.Group();
+    g.name = 'CampusExtras';
+    const loader = new THREE.TextureLoader();
+    const tex = (f, rep) => {
+      const t = loader.load(`./assets/tex/${f}.jpg`);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(rep, rep);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 8;
+      return t;
+    };
+    // 타원 잔디 운동장 (OpenStreetMap 의 잔디밭 자리 · 성신관 앞) + 둘레 보도블록 광장
+    const cx = 269, cz = -6;
+    const y = this.groundAt(cx, cz, 60) + 0.08;
+    const ellipse = (rx, rz, n = 64) => { const sh = new THREE.Shape(); for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI * 2; const px = Math.cos(a) * rx, pz = Math.sin(a) * rz; if (i) sh.lineTo(px, pz); else sh.moveTo(px, pz); } return sh; };
+    const plaza = new THREE.Mesh(new THREE.ShapeGeometry(ellipse(41, 23)), new THREE.MeshStandardMaterial({ map: tex('pavers', 14), roughness: 0.9 }));
+    const lawn = new THREE.Mesh(new THREE.ShapeGeometry(ellipse(33, 16)), new THREE.MeshStandardMaterial({ map: tex('grass', 10), color: '#cfe6b4', roughness: 1 }));
+    for (const [m, dy] of [[plaza, 0], [lawn, 0.06]]) {
+      m.geometry.rotateX(-Math.PI / 2);
+      // ShapeGeometry UV 는 좌표 그대로라 크기에 맞춰 0~1 로
+      const uv = m.geometry.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 82 + 0.5, uv.getY(i) / 46 + 0.5);
+      m.position.set(cx, y + dy, cz);
+      m.receiveShadow = true;
+      m.renderOrder = 1;
+      g.add(m);
+    }
+    // 성신관 옥상 간판 (철골 틀 위 큰 글자, 운동장 쪽을 바라봄)
+    const roof = this.groundAt(266, -45, 200);
+    const cv = document.createElement('canvas');
+    cv.width = 2048; cv.height = 320;
+    const c2 = cv.getContext('2d');
+    c2.strokeStyle = 'rgba(200,205,210,.9)'; c2.lineWidth = 6;
+    for (let x = 0; x <= 2048; x += 64) { c2.beginPath(); c2.moveTo(x, 0); c2.lineTo(x + 64, 320); c2.moveTo(x + 64, 0); c2.lineTo(x, 320); c2.stroke(); }
+    c2.strokeRect(3, 3, 2042, 314);
+    c2.font = '900 240px "Pretendard Variable", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
+    c2.textAlign = 'center'; c2.textBaseline = 'middle';
+    c2.lineWidth = 14; c2.strokeStyle = 'rgba(60,64,70,.85)'; c2.strokeText('성신여자대학교', 1024, 175);
+    c2.fillStyle = '#f4f2ec'; c2.fillText('성신여자대학교', 1024, 175);
+    const st = new THREE.CanvasTexture(cv);
+    st.colorSpace = THREE.SRGBColorSpace;
+    st.anisotropy = 8;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(44, 6.9), new THREE.MeshStandardMaterial({ map: st, transparent: true, alphaTest: 0.05, roughness: 0.6, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: st, emissiveIntensity: 0.05 }));
+    sign.position.set(266, roof + 3.6, -38);
+    sign.castShadow = true;
+    g.add(sign);
+    this.campusSign = sign;
+    this.scene.add(g);
   }
 
   buildDust() {
