@@ -22,6 +22,7 @@ const RUN = 4.4;            // m/s — 달리기 동작과 맞는 속도
 const AUTO = 5;
 const BODY_R = 0.34;
 const ARRIVE_DOOR = 9;
+const ENTER_DOOR = 4.5;      // 이만큼 문에 가까워지면 자동으로 매장 안으로
 const TAU = Math.PI * 2;
 const wrap = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -222,7 +223,9 @@ export class Walker {
     for (const gp of this.map.geo?.places || []) {
       const pin = this.map.pins.get(gp.id);
       if (!pin) continue;
-      const d = gp.door ? new THREE.Vector3(gp.door[0], 0, gp.door[1]) : pin.anchor.clone().setY(0);
+      // 사진처럼 다시 만든 외관이 있으면 그 유리문 앞이 입구 (js/storefront.js)
+      const sf = this.map.city?.storefronts?.find((x) => x.id === gp.id);
+      const d = sf ? sf.door.clone() : gp.door ? new THREE.Vector3(gp.door[0], 0, gp.door[1]) : pin.anchor.clone().setY(0);
       this.doors.set(gp.id, d);
     }
   }
@@ -306,6 +309,9 @@ export class Walker {
     if (rt && st && Math.hypot(P.x - st.x, P.z - st.z) < 30) {
       this.path = [P.clone().setY(0), ...rt.pts.map(([x, z]) => new THREE.Vector3(x, 0, z))];
     } else this.path = this.findPath(P, this.freeNear(d.x, d.z, 40));
+    // 정해 둔 길이 입구(유리문 앞)보다 먼저 끝나면 문 앞까지 이어 줌
+    const last = this.path[this.path.length - 1];
+    if (last && Math.hypot(last.x - d.x, last.z - d.z) > 1.5) this.path.push(d.clone().setY(0));
     this.room = room;
     this.drawTrail();
     // 바닥에 길 안내 띠 (공간 색)
@@ -695,8 +701,8 @@ export class Walker {
     // 실내가 있는 가게 문 앞에 도착하면 자동으로 들어감
     // 나온 뒤에는 문에서 조금(11m) 떨어졌다가 다시 와야 또 들어감 — 나오자마자 다시 들어가지 않게
     if (!this.room) {
-      if (this.roomArmed === false && (nd > ARRIVE_DOOR + 2 || !hasInterior(near))) this.roomArmed = true;
-      if (this.roomArmed !== false && nd < ARRIVE_DOOR && this.canEnter(near)) {
+      if (this.roomArmed === false && (nd > ENTER_DOOR + 4 || !hasInterior(near))) this.roomArmed = true;
+      if (this.roomArmed !== false && nd < ENTER_DOOR && this.canEnter(near)) {
         this.roomArmed = false;
         if (this.cb.onAutoRoom) this.cb.onAutoRoom(near); else this.enterRoom(near);
       }

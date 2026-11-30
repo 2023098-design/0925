@@ -115,7 +115,7 @@ function woodTex({ w = 1024, h = 512, plank = 64, base = [168, 104, 58], gap = '
   };
 }
 // 흰 선 식물 그림 — 가지 · 잎 · 열매 (일반적인 보태니컬 선 그림)
-function drawBranch(g, x, y, ang, len, depth, rnd, scale) {
+export function drawBranch(g, x, y, ang, len, depth, rnd, scale) {
   if (depth <= 0 || len < 8) return;
   const ex = x + Math.cos(ang) * len, ey = y + Math.sin(ang) * len;
   const cx = (x + ex) / 2 + Math.cos(ang + 1.57) * len * 0.15, cy = (y + ey) / 2 + Math.sin(ang + 1.57) * len * 0.15;

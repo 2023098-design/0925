@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { makePerson, animPerson, randomOutfit } from './person.js';
+import { STOREFRONTS, buildStorefront, spotFrame } from './storefront.js';
 
 const PROPS_URL = './assets/map/props.glb';
 const STREET_URL = './data/street.json';
@@ -71,8 +72,11 @@ export class City {
     this.buildTrees();
     this.buildParked();
     this.buildExits();
+    // 사진처럼 다시 만든 가게 외관 (js/storefront.js) — 그 건물의 차양 · 큰 안내판은 빼고
+    this.fronts = STOREFRONTS.map((id) => spotFrame(this.map, id)).filter(Boolean);
     this.buildAwnings();
     this.buildSigns();
+    this.storefronts = STOREFRONTS.map((id) => { try { return buildStorefront(this, id); } catch (e) { console.warn('가게 외관', id, e); return null; } }).filter(Boolean);
     this.buildLandmarks();
     this.buildTraffic();
     this.buildObstacles();
@@ -265,8 +269,14 @@ export class City {
     im.castShadow = true;
     im.receiveShadow = true;
     const s = new THREE.Vector3();
+    const inFront = (x, z) => this.fronts?.some((F) => {
+      const dx = x - F.front.x, dz = z - F.front.z;
+      const along = dx * F.u.x + dz * F.u.y, out = dx * F.n.x + dz * F.n.y;
+      return Math.abs(along) < F.W / 2 + 1 && out < 2.5 && out > -F.D - 1;
+    });
     A.forEach(([x, z, a, w, ci], i) => {
       const nx = Math.sin(a), nz = Math.cos(a);
+      if (inFront(x, z)) { M4.makeScale(0, 0, 0); im.setMatrixAt(i, M4); im.setColorAt(i, C.set('#000')); return; }
       E.set(0.3, a, 0, 'YXZ');
       Q.setFromEuler(E);
       M4.compose(V.set(x + nx * 0.72, 2.75, z + nz * 0.72), Q, s.set(w, 1, 1));
@@ -324,6 +334,7 @@ export class City {
       const anchor = this.map.pins.get(p.id)?.anchor;
       const a = anchor ? Math.atan2(dx - anchor.x, dz - anchor.z) : 0;
       const floorY = 3.1 + ((gp.floor || '1층').match(/\d/)?.[0] - 1 || 0) * 3.2;
+      if (STOREFRONTS.includes(p.id)) { this.placeSigns.push({ id: p.id, x: dx, z: dz }); continue; }
       add(dx, dz, a, Math.min(7, 2.2 + p.name.length * 0.42), Math.max(3.1, floorY), 1.25, board(COL[p.category] || '#2f6fd6', p.name.replace(/ (성신여대|서울성신여대|안암성북천|성신여대입구역|성신여대정문|워크스페이스 성신여대)점?$/, ''), `${p.category} · 공부각 추천`));
       this.placeSigns.push({ id: p.id, x: dx + Math.sin(a) * 1.6, z: dz + Math.cos(a) * 1.6 });
     }
@@ -547,6 +558,7 @@ export class City {
     this.lampPools.material.opacity = k * 0.45;
     this.lampPools.visible = k > 0.02;
     if (this.signMat) this.signMat.emissiveIntensity = k * 0.55;
+    for (const sf of this.storefronts || []) for (const [m, d, n] of sf.mats) m.emissiveIntensity = d + (n - d) * k;
     if (this.headMat) this.headMat.emissiveIntensity = 0.3 + k * 3;
     if (this.tailMat) this.tailMat.emissiveIntensity = 0.3 + k * 2;
     this.wires.material.opacity = 0.85 - k * 0.4;
