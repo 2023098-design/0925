@@ -1,4 +1,4 @@
-// 공부각 × TouchDesigner — 카메라 필터 (웹의 지도 테마와 같은 4가지 · 순서도 js/filters.js 와 같음: 리얼 · 파스텔 · 네온 · 골든아워)
+// 공부각 × TouchDesigner — 카메라 필터 (웹의 지도 테마와 같은 3가지 · 순서도 js/filters.js 와 같음: 리얼 · 네온 · 골든아워)
 // uFilter 현재 필터 · uPrev 이전 필터 · uMix 0→1 전환 · uTime 초
 uniform float uFilter;
 uniform float uPrev;
@@ -38,17 +38,11 @@ vec3 look(int f, vec2 uv) {
     return r * mix(0.82, 1.0, vig);
   }
   f -= 1;
-  if (f == 0) {            // 파스텔 데이
-    vec3 p = mix(c, vec3(l), 0.35);
-    p = p * 0.8 + 0.22;
-    p *= vec3(1.04, 0.96, 1.06);
-    return mix(p, vec3(1.0, 0.86, 0.92), 0.12) * mix(0.9, 1.0, vig);
-  }
-  if (f == 1) {            // 미드나잇 네온
+  if (f == 0) {            // 미드나잇 네온
     vec3 neon = mix(vec3(0.13, 0.9, 1.0), vec3(1.0, 0.24, 0.67), uv.x);
     return vec3(0.03, 0.02, 0.09) + neon * pow(e, 0.7) * 1.4 + c * 0.08;
   }
-  // 2 골든아워
+  // 1 골든아워
   vec3 w = c * vec3(1.18, 0.98, 0.78) + vec3(0.06, 0.02, -0.02);
   w = mix(w, vec3(1.0, 0.55, 0.45), 0.12 * (1.0 - uv.y));
   return w * mix(0.7, 1.05, vig);

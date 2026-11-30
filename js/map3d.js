@@ -865,7 +865,7 @@ export class Map3D {
     this.skySys.setActive(real);
     this.scene.background = real ? null : this.skyTex;
     this.scene.environmentIntensity = 0.55;
-    if (this.city) this.city.group.visible = real || ['pastel', 'golden', 'neon'].includes(FILTERS[index].key);
+    if (this.city) this.city.group.visible = real || ['golden', 'neon'].includes(FILTERS[index].key);
     const from = this.snapshot();
     const to = this.targetOf(f);
     this.lastRealUpdate = performance.now();
@@ -944,7 +944,7 @@ export class Map3D {
     t.lit = C(f.key === 'neon' ? '#ff5ccf' : '#ffc987');
     t.lamps = f.key === 'neon' ? 1 : f.key === 'golden' ? 0.35 : 0;
     if (real) this.realLight(t);
-    // 테마 색감 (파스텔 · 네온 · 골든아워)
+    // 테마 색감 (네온 · 골든아워)
     const p = f.post;
     if (p) {
       if (p.tint) t.tint = new THREE.Vector3(...p.tint);

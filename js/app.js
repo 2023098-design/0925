@@ -30,7 +30,7 @@ let state = {
   tags: [],
   sortBy: 'rating',
   mode: 'web',
-  filter: LS.get('gbk_filter3', 0),
+  filter: LS.get('gbk_filter4', 0),
   selectedId: null,
   writing: false,
   user: LS.get('gbk_user', null),
@@ -608,7 +608,7 @@ function setFilter(i, { dir = 1, source = 'ui', silent = false } = {}) {
   i = ((i % n) + n) % n;
   if (i === state.filter && source !== 'init') return;
   state.filter = i;
-  LS.set('gbk_filter3', i);
+  LS.set('gbk_filter4', i);
   document.body.classList.toggle('real', FILTERS[i].key === 'real');
   const f = FILTERS[i];
   if (source !== 'init') {
@@ -1160,7 +1160,7 @@ async function savePhoto() {
   f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
 }
 // 시간대 (리얼 스트리트)
-// 시간대는 테마가 정합니다 (리얼 스트리트 = 한낮 · 파스텔 = 아침 · 네온 = 밤 · 골든아워 = 노을)
+// 시간대는 테마가 정합니다 (리얼 스트리트 = 한낮 · 네온 = 밤 · 골든아워 = 노을)
 function setTime() {}
 function syncTimeDock() { setTime(); }
 const sound = new StreetSound();

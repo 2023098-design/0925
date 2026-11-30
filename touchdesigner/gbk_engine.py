@@ -19,7 +19,7 @@ import sys
 import threading
 import time
 
-FILTER_NAMES = ['리얼 스트리트', '파스텔 데이', '미드나잇 네온', '블루프린트', '페이퍼 스케치', '골든아워', '공부 히트맵', '클레이 토이']
+FILTER_NAMES = ['리얼 스트리트', '미드나잇 네온', '골든아워']
 POSE_LABEL = {'none': '손', 'open': '손바닥', 'point': '가리키기', 'pinch': '핀치', 'fist': '주먹',
               'victory': '브이', 'thumbs': '좋아요'}
 TIP = [4, 8, 12, 16, 20]

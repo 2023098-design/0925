@@ -1,4 +1,4 @@
-// 지도 테마 4가지 (리얼 스트리트 · 파스텔 데이 · 미드나잇 네온 · 골든아워)
+// 지도 테마 3가지 (리얼 스트리트 · 미드나잇 네온 · 골든아워)
 // 헤더 '테마' 메뉴 · 손바닥 스와이프(카메라) · F 키 · 터치디자이너 신호로 바꿉니다.
 // web: 일반 웹 화면의 CSS 변수 / scene: 3D 지도의 재질·조명·후처리 값
 export const FILTERS = [
@@ -14,19 +14,6 @@ export const FILTERS = [
       tree: '#5f9e4c', trunk: '#6d5140', station: '#00a5de', side: '#b4aca0', curb: '#cfcac2', roofx: '#f2f2f2', cross: '#efefe9',
       edges: 0, edgeColor: '#555', bloom: 0.1, grain: 0.02, vignette: 0.22, tint: [1, 1, 1], mode: 0, emissive: 0,
       flat: 0, win: 1, time: true,
-    },
-  },
-  {
-    key: 'pastel', name: '파스텔 데이', emoji: '🌸',
-    web: { bg: '#fbf7fb', bg2: '#f1ecff', surface: '#ffffff', ink: '#1f1b2e', muted: '#6f6a80', line: '#ece6f2', accent: '#7b61ff', accent2: '#ff6f91', glow: 'rgba(123,97,255,.18)' },
-    scene: {
-      sky: ['#fde8ef', '#e6e1ff'], fog: '#f3e9f6', fogNear: 900, fogFar: 3200,
-      hemi: ['#ffffff', '#e8def0', 1.7], sun: ['#fff6ee', 2.4, [0.5, 0.62, 0.6]], exposure: 1.0,
-      ground: '#ece4dc', base: '#3b3552', rim: '#f6b9c9', campus: '#e7ddf3', green: '#cfe6c4', bank: '#bfe0b3',
-      water: '#8fc9e8', roadMajor: '#ffffff', roadMinor: '#fbf7f2', path: '#f4d6de',
-      bld: '#fbfaf8', bldWarm: '#f7e8df', bldFill: '#f2eff7', bldTall: '#dcd6ee', bldCampus: '#cbb8e8',
-      tree: '#8cc48a', trunk: '#a47e62', station: '#4aa3ff',
-      edges: 0, edgeColor: '#9b8fb8', bloom: 0, grain: 0.035, vignette: 0.22, tint: [1, 1, 1], mode: 0, emissive: 0,
     },
   },
   {
@@ -59,11 +46,10 @@ export const FILTERS = [
 
 // 모든 테마를 사실적으로: 실제 하늘 · 해 위치 · 사진 텍스처(리얼 스트리트와 같은 재질)를 쓰고
 // 테마마다 시간대와 색감만 다르게 합니다.
-//   리얼 스트리트 → 한낮 · 파스텔 데이 → 맑은 아침 · 미드나잇 네온 → 밤 거리 · 골든아워 → 해 질 녘
+//   리얼 스트리트 → 한낮 · 미드나잇 네온 → 밤 거리 · 골든아워 → 해 질 녘
 const REAL_SCENE = FILTERS[0].scene;
 const LOOKS = {
   real: { time: 'noon' },
-  pastel: { time: 'morning', post: { tint: [1.03, 0.99, 1.05], exposure: 1.08, bloom: 0.12, vig: 0.16 } },
   neon: { time: 'night', post: { tint: [0.98, 0.96, 1.08], bloom: 0.75, vig: 0.4, lit: '#ffb3e6', edge: 0.18 }, edges: 0.18, edgeColor: '#22e6ff' },
   golden: { time: 'sunset', post: { tint: [1.05, 0.99, 0.93], bloom: 0.3, vig: 0.3 } },
 };
