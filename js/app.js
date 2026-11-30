@@ -9,6 +9,7 @@
 import { FILTERS, applyWebFilter } from './filters.js';
 import { TIME_PRESETS, sunPosition } from './sun.js';
 import { StreetSound } from './sound.js';
+import { Ambience } from './ambience.js';
 
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
@@ -943,7 +944,7 @@ async function toggleWalk(on, opts = {}) {
     if (!m) return;
     toast('🚶 캐릭터를 불러오는 중…');
     avatarOf = (await import('./walker.js')).avatarURL;
-    const w = await m.ensureWalker({ onFrame: walkFrame, onArrive, onStamp, onShop, onRoom, onSeat: (on) => pop('🪑', on ? '앉았어요' : '일어났어요'), onAutoRoom: (id) => toggleRoom(id), onStep: (run, surf) => sound.step(run, surf) });
+    const w = await m.ensureWalker({ onFrame: walkFrame, onArrive, onStamp, onShop, onRoom, onSeat, onAutoRoom: (id) => toggleRoom(id), onStep: (run, surf) => sound.step(run, surf) });
     const at = opts.at ? m.pins.get(opts.at)?.anchor : null;
     w.enter({ at: at ? w.freeNear(at.x + 25, at.z + 25, 90) : null, target: opts.target });
     if (!opts.keepSheet) closeSheet();
@@ -1072,6 +1073,7 @@ function walkFrame(w) {
     if (panel.dataset.html !== html) { panel.innerHTML = html; panel.dataset.html = html; }
     panel.classList.toggle('arrived', !!w.arrived);
   }
+  updateStudyTimer();
   const mm = $('#minimap');
   w.drawMinimap(mm.getContext('2d'), mm.width);
   if (!$('#guidePanel').hidden) drawGuide(w);
@@ -1098,6 +1100,41 @@ function walkFrame(w) {
     sendTD({ type: 'walkstate', on: true, view: w.view, road: w.roadName, nearest: placeName(w.nearest?.id), dist: Math.round(w.nearest?.dist || 0), target: placeName(w.target), arrived: placeName(w.arrived) });
   }
 }
+// 앉아서 공부하기 — 가운데 위에 공부 시간 · 오늘 누적 (이 브라우저에 저장)
+const studyT = { start: 0, shown: -1 };
+const today = () => new Date().toISOString().slice(0, 10);
+function studyToday() { const v = LS.get('gbk_study', null); return v && v.d === today() ? v.s : 0; }
+function fmtDur(sec) {
+  sec = Math.floor(sec);
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return h ? `${h}시간 ${m}분` : m ? `${m}분 ${String(s).padStart(2, '0')}초` : `${s}초`;
+}
+function onSeat(on) {
+  const el = $('#studyTimer');
+  if (on) {
+    studyT.start = performance.now(); studyT.shown = -1;
+    el.hidden = false;
+    pop('📖', '공부 시작!');
+    updateStudyTimer();
+    return;
+  }
+  const sec = (performance.now() - studyT.start) / 1000;
+  el.hidden = true;
+  if (!studyT.start) return;
+  studyT.start = 0;
+  const total = studyToday() + sec;
+  LS.set('gbk_study', { d: today(), s: Math.round(total) });
+  toast(sec >= 60 ? `📚 ${fmtDur(sec)} 공부했어요! 오늘 총 ${fmtDur(total)} 👏` : `🪑 일어났어요 · ${fmtDur(sec)} 공부`);
+}
+function updateStudyTimer() {
+  if (!studyT.start) return;
+  const sec = Math.floor((performance.now() - studyT.start) / 1000);
+  if (sec === studyT.shown) return;
+  studyT.shown = sec;
+  $('#studyTimerMain').textContent = `공부한 지 ${fmtDur(sec)}`;
+  $('#studyTimerSub').textContent = `오늘 총 ${fmtDur(studyToday() + sec)} · 움직이면 끝나요`;
+}
+
 // 매장 안 왼쪽 리뷰 · 메뉴 창
 const cafePanel = { id: null, tab: 'menu', menu: null };
 function openCafePanel(on) {
@@ -1172,13 +1209,16 @@ function toggleRoom(id) {
 }
 function onRoom(id, inside) {
   document.body.classList.toggle('inroom', inside);
+  // 잔잔한 백색소음 + 배경 음악 (카페 / 스터디)
+  ambience.set(inside ? (id === 7 ? 'cafe' : 'study') : null);
+  if (sound.on) sound.master?.gain.setTargetAtTime(inside ? 0.08 : 0.5, sound.ctx.currentTime, 0.5);   // 거리 소리는 작게
   cafePanel.id = inside ? id : null;
   $('#cafePanel').hidden = !inside;
   if (inside) { cafePanel.tab = 'menu'; cafePanel.switched = false; renderCafePanel(); openCafePanel(window.innerWidth > 900); }
   if (inside) {
     openGuide(false);
     pop('☕', `${placeName(id)} 안으로`);
-    toast(`${id === 7 ? '☕' : '📚'} ${placeName(id)}에 들어왔어요 — 빈 의자 앞에서 F 로 앉기 · R 로 리뷰 · 메뉴 창 · 입구 문으로 걸어 나가면 밖으로`);
+    toast(`${id === 7 ? '☕' : '📚'} ${placeName(id)}에 들어왔어요 — 빈 의자 앞에서 F 로 앉아 공부하기 · R 리뷰 · 메뉴 창 · B 음악 끄기 · 문으로 나가면 밖으로`);
   } else pop('🚪', '밖으로 나왔어요');
   // 걸어 나오면 페이드 없이 바뀌므로 짧게 깜빡
   const fade = $('#roomFade');
@@ -1262,7 +1302,14 @@ async function savePhoto() {
 function setTime() {}
 function syncTimeDock() { setTime(); }
 const sound = new StreetSound();
+const ambience = new Ambience();
 function toggleSound() {
+  // 매장 · 스터디 공간 안에서는 잔잔한 소리 · 음악을 켜고 끔
+  if (map?.walking && map.walker.room) {
+    ambience.mute(!ambience.muted);
+    toast(ambience.muted ? '🔈 실내 소리 · 음악 꺼짐 (B 로 다시 켜기)' : '🎵 실내 소리 · 음악 켜짐');
+    return;
+  }
   const on = sound.toggle();
   $('#btnSound').setAttribute('aria-pressed', String(on));
   $('#btnSound .lb').textContent = on ? '소리 켬' : '소리';

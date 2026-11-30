@@ -486,6 +486,7 @@ export class Walker {
     this.camPitch = Math.max(this.camPitch, 0.2);
     this.speed = 0; this.lastDir = null; this.auto = false;
     this.seatNear = null;
+    this.room.addStudyProps?.(c);             // 책 · 공책 펼치기
     this.cb.onSeat?.(true);
     return true;
   }
@@ -494,6 +495,7 @@ export class Walker {
     if (!c) return false;
     c.taken = null;
     this.seat = null;
+    this.room?.clearStudyProps?.();
     if (this.preSit) this.pos.copy(this.preSit);
     this.cb.onSeat?.(false);
     return true;
@@ -601,7 +603,7 @@ export class Walker {
     const u = m.userData;
     const prevS = Math.sin(u.ph);
     animPerson(m, amt, dt, this.speed, run);
-    if (this.seat) sitRealPerson(m, this.ground);
+    if (this.seat) sitRealPerson(m, this.ground, 0.47, time);
     u.shadow.visible = !this.seat;
     if (this.room) {
       this.room.update(dt, time, this.pos);

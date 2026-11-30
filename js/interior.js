@@ -239,6 +239,29 @@ function frameArtTex(seed) {
   });
 }
 
+// 공부할 때 펼치는 책 · 공책 종이
+const studyTexCache = {};
+function studyTex(kind) {
+  if (studyTexCache[kind]) return studyTexCache[kind];
+  const t = canvasTex(256, 352, (g, w, h) => {
+    g.fillStyle = kind === 'note' ? '#fbfaf4' : '#f6f1e4'; g.fillRect(0, 0, w, h);
+    if (kind === 'note') {
+      g.strokeStyle = 'rgba(90,140,200,.45)'; g.lineWidth = 1.5;
+      for (let y = 40; y < h - 10; y += 18) { g.beginPath(); g.moveTo(14, y); g.lineTo(w - 14, y); g.stroke(); }
+      g.strokeStyle = 'rgba(220,90,90,.5)'; g.beginPath(); g.moveTo(40, 0); g.lineTo(40, h); g.stroke();
+      g.strokeStyle = 'rgba(30,40,70,.75)'; g.lineWidth = 2;
+      for (let y = 38; y < h * 0.6; y += 18) { g.beginPath(); let x = 48; g.moveTo(x, y); while (x < w - 30 - Math.random() * 60) { x += 6 + Math.random() * 8; g.lineTo(x, y - 3 + Math.random() * 6); } g.stroke(); }
+    } else {
+      g.fillStyle = 'rgba(40,40,40,.85)'; g.fillRect(24, 22, w * 0.5, 10);
+      for (let y = 50; y < h - 20; y += 12) { if (Math.random() < 0.1) { y += 8; continue; } g.fillStyle = 'rgba(60,60,60,.45)'; g.fillRect(24, y, (w - 48) * (0.6 + Math.random() * 0.4), 4); }
+      g.fillStyle = 'rgba(255,220,80,.45)'; g.fillRect(24, 140, w * 0.55, 8);    // 형광펜
+    }
+  }, { repeat: [1, 1] });
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  studyTexCache[kind] = t;
+  return t;
+}
+
 /* ── 방 만들기 ─────────────────────────────────────── */
 export class Interior {
   // o: 방마다 다른 값 (원점 · 크기 · 문 위치 · 좌우 뒤집기) — 다른 방은 이 클래스를 이어받아 build() 만 바꿈
@@ -612,7 +635,68 @@ export class Interior {
     const lx = c.x - Math.sin(c.ry) * back, lz = c.z - Math.cos(c.ry) * back;
     return this.mirror ? { x: this.origin.x - lx, z: this.origin.z + lz, yaw: -c.ry } : { x: this.origin.x + lx, z: this.origin.z + lz, yaw: c.ry };
   }
-  update(dt, time, player) { this.npcs?.update(dt, time, player); }
+  update(dt, time, player) { this.npcs?.update(dt, time, player); this.updateStudy(dt, time); }
+
+  /* ── 앉으면 공부 준비: 펼친 책 · 공책 · 펜 (+ 카페면 음료) ───────────── */
+  addStudyProps(c) {
+    this.clearStudyProps();
+    const g = new THREE.Group();
+    const fx = Math.sin(c.ry), fz = Math.cos(c.ry);
+    g.position.set(c.x + fx * 0.45, 0.76, c.z + fz * 0.45);
+    g.rotation.y = c.ry + Math.PI;            // 글자가 앉은 사람 쪽을 보게
+    const pageTex = studyTex('page'), noteTex = studyTex('note');
+    const paper = new THREE.MeshStandardMaterial({ map: pageTex, roughness: 0.9, side: THREE.DoubleSide });
+    // 책: 표지 + 양쪽 페이지 (살짝 V 모양)
+    const cover = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.012, 0.3), new THREE.MeshStandardMaterial({ color: ['#2f5d8a', '#8a2f3c', '#2f6b4f', '#5b4a8a'][(Math.random() * 4) | 0], roughness: 0.6 }));
+    cover.position.y = 0.006; g.add(cover);
+    for (const s of [-1, 1]) {
+      const pg = new THREE.Mesh(new THREE.BoxGeometry(0.205, 0.02, 0.28), [paper, paper, paper, paper, paper, paper]);
+      pg.position.set(s * 0.106, 0.022, 0); pg.rotation.z = -s * 0.06; g.add(pg);
+    }
+    // 넘어가는 한 장
+    const flip = new THREE.Group(); flip.position.set(0, 0.034, 0); g.add(flip);
+    const leaf = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.27).translate(0.1, 0, 0), paper);
+    leaf.rotation.x = -Math.PI / 2; flip.add(leaf);
+    // 공책 + 펜 (오른손 쪽)
+    const note = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.008, 0.27), new THREE.MeshStandardMaterial({ map: noteTex, roughness: 0.9 }));
+    note.position.set(-0.36, 0.004, 0.06); note.rotation.y = 0.18; g.add(note);
+    const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.14, 8), new THREE.MeshStandardMaterial({ color: '#1c1c1c', roughness: 0.4 }));
+    pen.rotation.z = Math.PI / 2; pen.rotation.y = 0.6; pen.position.set(-0.33, 0.016, 0.1); g.add(pen);
+    if (this.mirror) {   // 카페(스타벅스)면 음료 한 잔
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.036, 0.12, 16), new THREE.MeshStandardMaterial({ color: '#f4f2ee', roughness: 0.4 }));
+      cup.position.set(0.32, 0.06, -0.05); g.add(cup);
+      const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.042, 0.045, 16), new THREE.MeshStandardMaterial({ color: '#a87a4f', roughness: 0.9 }));
+      sl.position.set(0.32, 0.055, -0.05); g.add(sl);
+    }
+    g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    g.scale.setScalar(0.001);
+    this.group.add(g);
+    this.study = { g, flip, t: 0, next: 4 + Math.random() * 4 };
+  }
+  clearStudyProps() {
+    if (!this.study) return;
+    this.group.remove(this.study.g);
+    this.study.g.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); } });
+    this.study = null;
+  }
+  updateStudy(dt) {
+    const s = this.study;
+    if (!s) return;
+    s.t += dt;
+    // 책이 톡 펼쳐지며 나타남
+    const k = Math.min(1, s.t / 0.35);
+    s.g.scale.setScalar(Math.max(0.001, 1 - Math.pow(1 - k, 3)));
+    // 가끔 한 장 넘기기 (오른쪽 → 왼쪽)
+    s.next -= dt;
+    if (s.next < 0) { s.flipT = 0; s.next = 6 + Math.random() * 8; }
+    if (s.flipT !== undefined) {
+      s.flipT += dt / 0.7;
+      const a = Math.min(1, s.flipT);
+      s.flip.rotation.z = Math.sin(a * Math.PI) * 0.35 + a * Math.PI;
+      s.flip.children[0].visible = a < 1;
+      if (a >= 1) { s.flipT = undefined; s.flip.rotation.z = 0; s.flip.children[0].visible = true; }
+    }
+  }
   hide() { this.group.visible = false; this.npcs?.list.forEach((n) => { n.bubble.visible = false; }); }
   // 카메라는 벽에만 막힘 (테이블 위로는 지나가도 됨)
   wallAt(x, z) {

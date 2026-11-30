@@ -187,12 +187,13 @@ function aim(bone, child, target) {
   bone.quaternion.copy(_q2.invert().multiply(_dq.multiply(_q1)));
   bone.updateMatrixWorld(true);
 }
-export function sitRealPerson(p, floorY, seatH = 0.47) {
+// t: 시간(초) — 공부하는 손놀림 · 고개 끄덕임
+export function sitRealPerson(p, floorY, seatH = 0.47, t = 0) {
   const u = p.userData;
   if (!u.real) { p.position.y = floorY - 0.42; return; }
   if (!u.bones) {
     const b = {};
-    for (const n of ['Hips', 'Spine', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand']) b[n] = u.body.getObjectByName(n);
+    for (const n of ['Hips', 'Spine', 'Spine02', 'neck', 'Head', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand']) b[n] = u.body.getObjectByName(n);
     u.bones = b;
   }
   const B = u.bones;
@@ -211,9 +212,16 @@ export function sitRealPerson(p, floorY, seatH = 0.47) {
     aim(lo, ft, down.clone().addScaledVector(f, 0.12).normalize());
     aim(ft, toe, f.clone().addScaledVector(down, 0.15).normalize());
   }
-  // 팔: 위팔은 아래 · 살짝 앞, 아래팔은 테이블 쪽으로
+  // 공부 자세: 상체 살짝 앞으로 · 고개는 책 쪽으로 (가끔 끄덕)
+  const up = new THREE.Vector3(0, 1, 0);
+  aim(B.Spine02, B.neck, up.clone().addScaledVector(f, 0.22).normalize());
+  const nod = Math.sin(t * 0.9) * 0.05 + (Math.sin(t * 0.23) > 0.92 ? 0.12 : 0);
+  aim(B.neck, B.Head, up.clone().addScaledVector(f, 0.75 + nod).normalize());
+  // 팔: 왼손은 책을 짚고, 오른손은 공책에 필기 (작게 왔다 갔다)
+  const w1 = Math.sin(t * 7.5) * 0.08, w2 = Math.sin(t * 3.1) * 0.06;
   for (const [s, arm, fore, hand] of [[1, B.LeftArm, B.LeftForeArm, B.LeftHand], [-1, B.RightArm, B.RightForeArm, B.RightHand]]) {
+    const writing = s < 0;
     aim(arm, fore, down.clone().multiplyScalar(0.8).addScaledVector(f, 0.5).addScaledVector(side, s * 0.12).normalize());
-    aim(fore, hand, f.clone().addScaledVector(down, 0.12).addScaledVector(side, -s * 0.28).normalize());
+    aim(fore, hand, f.clone().addScaledVector(down, 0.18).addScaledVector(side, -s * 0.28 + (writing ? w1 : 0)).addScaledVector(f, writing ? w2 : 0).normalize());
   }
 }

@@ -111,7 +111,7 @@
       <div><kbd>Tab</kbd> 다음 공간 · <kbd>Enter</kbd> 상세 · <kbd>Space</kbd> 투어</div>
       <div><kbd>F</kbd> 테마 바꾸기 · <kbd>U</kbd> 위에서 보기 · <kbd>R</kbd> 처음 시점</div>
       <div><kbd>G</kbd> 🚶 캐릭터로 거리 걷기 (1인칭 · 3인칭)</div>
-      <div class="sub">걷기 모드: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동 · <kbd>Shift</kbd> 달리기 · <kbd>Space</kbd> 점프 · <kbd>V</kbd> 시점 · <kbd>N</kbd> 자동 걷기 · 스타벅스 성신여대정문점은 문 앞에 가면 자동으로 들어가요 · <kbd>I</kbd> 나가기 · 매장 안: <kbd>F</kbd> 의자에 앉기 · <kbd>R</kbd> 리뷰 · 메뉴 창</div>
+      <div class="sub">걷기 모드: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동 · <kbd>Shift</kbd> 달리기 · <kbd>Space</kbd> 점프 · <kbd>V</kbd> 시점 · <kbd>N</kbd> 자동 걷기 · 스타벅스 성신여대정문점은 문 앞에 가면 자동으로 들어가요 · <kbd>I</kbd> 나가기 · 매장 안: <kbd>F</kbd> 의자에 앉아 공부하기 (공부 시간 표시) · <kbd>B</kbd> 음악 끄기 · <kbd>R</kbd> 리뷰 · 메뉴 창</div>
       <div><kbd>C</kbd> ✋ 손 제스처 · 손바닥을 좌우로 휙 → 테마 변경</div>
       <div><kbd>M</kbd> 웹 ↔ 3D 맵 · <kbd>Esc</kbd> 닫기</div>
     </div>
@@ -140,6 +140,7 @@
         <button id="btnWalkExit" title="걷기 끝내기 (G)">✕<span class="lb">끝내기</span><kbd>G</kbd></button>
       </div>
       <div class="roomFade" id="roomFade" aria-hidden="true"></div>
+      <div class="studyTimer" id="studyTimer" hidden aria-live="polite"><span class="dot"></span><div><b id="studyTimerMain">공부한 지 0초</b><small id="studyTimerSub"></small></div></div>
       <aside class="cafePanel" id="cafePanel" hidden aria-label="매장 리뷰 · 메뉴">
         <button type="button" class="cafeTab" id="cafeTab" aria-expanded="false" aria-controls="cafeBody">📋 리뷰 · 메뉴 <kbd>R</kbd></button>
         <div class="cafeBody" id="cafeBody" hidden>
