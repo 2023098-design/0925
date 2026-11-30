@@ -140,7 +140,7 @@ const SURF_MAIN = `
     float u = vUv0.x;
     {
       float isBrick = step(pr, .34) + step(.85, pr) + step(.5, kind);
-      vec2 wuv = vec2(u, y);
+      vec2 wuv = mix(vec2(u, y), vWPos.xz, step(.5, abs(wn.y)));   // 윗면 · 아랫면은 위에서 본 좌표로 (늘어난 줄무늬 방지)
       vec3 brick = tx(uTexB, wuv / 1.65) * mix(.85, 1.1, fract(r * 3.7));
       vec3 stucco = fac * tx(uTexS, wuv / 3.2) / max(uMeanS * uMeanS, vec3(.05));
       fac = mix(fac, isBrick > .5 ? brick : stucco, uTexOn);
@@ -437,6 +437,8 @@ export class Map3D {
     const rough = { water: 0.15, cross: 0.7, marks: 0.7, curb: 0.8 }[role] ?? 0.9;
     const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: rough, metalness: 0, vertexColors: VCOL.has(role) });
     if (role === 'water') { m.transparent = true; m.opacity = 0.94; }
+    // 건물 벽 일부가 안쪽을 보고 있어 뒷면이 잘려 구멍처럼 보이던 문제 → 양면으로 그림
+    if (BUILDING_ROLES.has(role)) { m.side = THREE.DoubleSide; m.shadowSide = THREE.FrontSide; }
     if (SURF[role] !== undefined) this.patch(m, SURF[role]);
     if (role === 'spot') { m.emissive = new THREE.Color('#ff6f91'); m.emissiveIntensity = 0.25; this.mats[`spot_${mesh.name}`] = m; return m; }
     this.mats[role] = m;
