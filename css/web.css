@@ -224,3 +224,31 @@ body.mode-map .sheet .detail h2 { margin-top: 18px; font-size: 22px; padding-rig
 body.mode-web .sheet .detailPhoto.noimg { height: clamp(180px, 35vw, 400px); }
 body.mode-map .sheet .detailPhoto.noimg { display: flex; align-items: center; justify-content: center; height: 220px; border-radius: 20px;
   background: linear-gradient(180deg, #e6e8ff 0%, #dfe3f7 55%, #b8bfd6 100%); color: var(--r-muted); font-size: 13px; font-weight: 600; }
+
+/* ── 3D 맵: 테마 메뉴 · 조작키 안내 (i) ─────────────── */
+.themeBox { position: relative; }
+.themeMenu { position: absolute; top: calc(100% + 8px); right: 0; min-width: 190px; padding: 6px; z-index: 60;
+  background: var(--r-surface); border: 1px solid var(--r-line); border-radius: 16px; box-shadow: var(--r-glowHover); outline: none; font-family: var(--r-font);
+  opacity: 0; visibility: hidden; transform: translateY(-6px) scale(.98); transform-origin: top right; transition: opacity .18s ease, transform .18s ease, visibility .18s; }
+.themeBox.open .themeMenu { opacity: 1; visibility: visible; transform: none; }
+.themeMenu [role="option"] { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; cursor: pointer;
+  font-size: 14px; font-weight: 600; color: var(--r-body); white-space: nowrap; }
+.themeMenu [role="option"] .e { width: 20px; text-align: center; }
+.themeMenu [role="option"].active, .themeMenu [role="option"]:hover { background: var(--r-soft); color: var(--r-ink); }
+.themeMenu [role="option"][aria-selected="true"] { color: var(--r-cyanDeep); }
+.themeMenu [role="option"][aria-selected="true"]::after { content: '✓'; margin-left: auto; font-weight: 700; }
+
+.filter-dock, .time-dock, .map-hints { display: none !important; }
+.keyInfoBtn { position: absolute; top: calc(var(--top) + 12px); right: 100px; z-index: 6; width: 34px; height: 34px; padding: 0; border-radius: 50%; cursor: pointer;
+  border: 1px solid var(--r-line); background: rgba(255, 255, 255, .92); color: var(--r-cyanDeep); font: italic 800 17px Georgia, 'Times New Roman', serif;
+  box-shadow: 0 4px 16px rgba(0, 210, 255, .25); backdrop-filter: blur(6px); }
+.keyInfoBtn:hover, .keyInfoBtn[aria-expanded="true"] { border-color: var(--r-cyan); box-shadow: 0 6px 20px rgba(0, 210, 255, .4); }
+.keyGuide { position: absolute; top: calc(var(--top) + 54px); right: 20px; z-index: 7; width: min(430px, calc(100vw - 40px)); padding: 16px 18px;
+  display: grid; gap: 8px; font: 500 13px var(--r-font); color: var(--r-body); background: rgba(255, 255, 255, .96); border: 1px solid var(--r-line);
+  border-radius: 18px; box-shadow: var(--r-glowHover); }
+.keyGuide[hidden] { display: none; }
+.keyGuide h4 { margin: 0 0 2px; font-size: 15px; color: var(--r-ink); }
+.keyGuide kbd { font: 700 11px var(--r-font); padding: 2px 6px; border-radius: 6px; border: 1px solid var(--r-line); background: var(--r-soft); color: var(--r-ink); }
+.keyGuide .sub { color: var(--r-muted); }
+body.walking .keyInfoBtn { top: calc(var(--top) + 112px); right: 20px; }
+body.walking .keyGuide { top: calc(var(--top) + 154px); }

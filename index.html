@@ -39,9 +39,12 @@
       <!-- 3D 맵 화면에서만 보이는 도구 -->
       <span class="mapTools">
         <button class="chip-btn pomo hide-sm" id="btnPomo" title="뽀모도로 25분 (P)">🍅 <span id="pomoTime">25:00</span></button>
-        <button class="chip-btn hide-sm" id="btnFilter" title="지도 디자인 필터 바꾸기 (F · 손바닥 스와이프)"><span class="swatch"></span><span class="label" id="filterName">리얼 스트리트</span></button>
         <button class="chip-btn" id="btnCam" aria-pressed="false" title="카메라 손 제스처 켜기 (C)">✋ <span class="label">손 제스처</span></button>
         <button class="chip-btn hide-sm" id="btnTD" aria-pressed="false" title="TouchDesigner 연결 (T)"><span class="dot" id="tdDot"></span><span class="label">TD</span></button>
+        <span class="themeBox" id="themeBox">
+          <button type="button" class="chip-btn" id="btnTheme" aria-haspopup="listbox" aria-expanded="false" aria-controls="themeMenu" title="지도 테마 고르기 (F · 손바닥 스와이프)">🎨 <span class="label">테마</span></button>
+          <span class="themeMenu" id="themeMenu" role="listbox" aria-label="지도 테마" tabindex="-1"></span>
+        </span>
       </span>
       <a class="navLink" href="#/" id="navHome" aria-current="page">홈</a>
       <a class="navLink" href="#/" id="navExplore">캠퍼스 탐색</a>
@@ -102,13 +105,16 @@
       <ul class="map-list" id="mapList"></ul>
       <div class="legend"><span style="--c:#7b61ff"><i></i>스터디카페</span><span style="--c:#ff6f91"><i></i>카페</span><span style="--c:#ffb347"><i></i>디저트카페</span></div>
     </aside>
-    <div class="filter-dock" id="filterDock" role="group" aria-label="지도 디자인 필터"></div>
-    <div class="time-dock" id="timeDock" role="group" aria-label="시간대 (L)"></div>
-    <div class="map-hints" id="mapHints">
-      <div><kbd>←↑↓→</kbd> 이동 <kbd>Q</kbd><kbd>E</kbd> 회전 <kbd>Z</kbd><kbd>X</kbd> 줌</div>
-      <div><kbd>Tab</kbd> 다음 공간 <kbd>Enter</kbd> 상세 <kbd>F</kbd> 필터 <kbd>Space</kbd> 투어</div>
-      <div><kbd>G</kbd> 🚶 캐릭터로 거리 걷기 (1인칭 · 3인칭) <kbd>L</kbd> 시간대 <kbd>U</kbd> 위에서 보기</div>
-      <div>✋ 손바닥을 좌우로 휙 → 필터 변경</div>
+    <button type="button" class="keyInfoBtn" id="btnKeys" aria-expanded="false" aria-controls="keyGuide" title="조작키 안내">i</button>
+    <div class="keyGuide" id="keyGuide" role="dialog" aria-label="조작키 안내" hidden>
+      <h4>조작키 안내</h4>
+      <div><kbd>←↑↓→</kbd> 이동 · <kbd>Q</kbd><kbd>E</kbd> 회전 · <kbd>Z</kbd><kbd>X</kbd> 줌</div>
+      <div><kbd>Tab</kbd> 다음 공간 · <kbd>Enter</kbd> 상세 · <kbd>Space</kbd> 투어</div>
+      <div><kbd>F</kbd> 테마 바꾸기 · <kbd>U</kbd> 위에서 보기 · <kbd>R</kbd> 처음 시점</div>
+      <div><kbd>G</kbd> 🚶 캐릭터로 거리 걷기 (1인칭 · 3인칭)</div>
+      <div class="sub">걷기 모드: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동 · <kbd>Shift</kbd> 달리기 · <kbd>Space</kbd> 점프 · <kbd>V</kbd> 시점 · <kbd>N</kbd> 자동 걷기</div>
+      <div><kbd>C</kbd> ✋ 손 제스처 · 손바닥을 좌우로 휙 → 테마 변경</div>
+      <div><kbd>T</kbd> TouchDesigner · <kbd>M</kbd> 웹 ↔ 3D 맵 · <kbd>Esc</kbd> 닫기</div>
     </div>
     <div class="walk-ui" id="walkUi" hidden>
       <div class="compass" id="compass" aria-hidden="true"><div class="compass-track" id="compassTrack"></div><i class="compass-center"></i></div>
@@ -121,7 +127,6 @@
         <button id="btnView" title="시점 바꾸기 (V)">👁<span class="lb">3인칭</span><kbd>V</kbd></button>
         <button id="btnTarget" title="다음 목적지 (Tab)">🧭<span class="lb">목적지</span><kbd>Tab</kbd></button>
         <button id="btnAuto" aria-pressed="false" title="목적지까지 자동 걷기 (N)">🚶‍♀️<span class="lb">자동 걷기</span><kbd>N</kbd></button>
-        <button id="btnTime" title="시간대 바꾸기 (L)">🕐<span class="lb">지금</span><kbd>L</kbd></button>
         <button id="btnOutfit" title="옷차림 바꾸기 (O)">👕<span class="lb">옷</span><kbd>O</kbd></button>
         <button id="btnPhoto" title="사진 모드 (K)">📷<span class="lb">사진</span><kbd>K</kbd></button>
         <button id="btnSound" aria-pressed="false" title="거리 소리 (B)">🔈<span class="lb">소리</span><kbd>B</kbd></button>
@@ -188,7 +193,7 @@
         <h4>공통 키보드</h4>
         <ul>
           <li><span>웹 ↔ 3D 지도</span><span><kbd>M</kbd></span></li>
-          <li><span>지도 디자인 필터</span><span><kbd>F</kbd> / <kbd>Shift</kbd>+<kbd>F</kbd></span></li>
+          <li><span>지도 테마</span><span><kbd>F</kbd> / <kbd>Shift</kbd>+<kbd>F</kbd></span></li>
           <li><span>손 제스처 카메라</span><span><kbd>C</kbd></span></li>
           <li><span>TouchDesigner 연결</span><span><kbd>T</kbd></span></li>
           <li><span>검색</span><span><kbd>/</kbd></span></li>

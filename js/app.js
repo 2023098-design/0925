@@ -582,10 +582,26 @@ function syncMapDim(visible) {
 }
 
 /* ── 지도 디자인 필터 ─────────────────────────────────────── */
+/* ── 테마 메뉴 (헤더 오른쪽 위 · TD 옆) ──────────────────── */
 function buildFilterDock() {
-  $('#filterDock').innerHTML = `<button class="arrow" data-fstep="-1" aria-label="이전 필터">‹</button>` +
-    FILTERS.map((f, i) => `<button data-filter="${i}" aria-pressed="${i === state.filter}" title="${f.name}"><span class="e">${f.emoji}</span><span class="t">${f.name}</span></button>`).join('') +
-    `<button class="arrow" data-fstep="1" aria-label="다음 필터">›</button>`;
+  const box = $('#themeBox'), btn = $('#btnTheme'), menu = $('#themeMenu');
+  let active = state.filter;
+  const paint = () => {
+    menu.innerHTML = FILTERS.map((f, i) => `<span role="option" id="themeOpt${i}" data-theme="${i}" aria-selected="${i === state.filter}" class="${i === active ? 'active' : ''}"><span class="e">${f.emoji}</span>${f.name}</span>`).join('');
+    menu.setAttribute('aria-activedescendant', `themeOpt${active}`);
+  };
+  const open = (on) => { box.classList.toggle('open', on); btn.setAttribute('aria-expanded', on); if (on) { active = state.filter; paint(); menu.focus(); } };
+  const choose = (i) => { setFilter(i, { dir: i > state.filter ? 1 : -1 }); open(false); btn.focus(); };
+  btn.addEventListener('click', () => open(!box.classList.contains('open')));
+  menu.addEventListener('click', (e) => { const o = e.target.closest('[data-theme]'); if (o) choose(+o.dataset.theme); });
+  menu.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); active = (active + (e.key === 'ArrowDown' ? 1 : -1) + FILTERS.length) % FILTERS.length; paint(); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(active); }
+    else if (e.key === 'Escape') { e.stopPropagation(); open(false); btn.focus(); }
+  });
+  document.addEventListener('click', (e) => { if (!box.contains(e.target)) open(false); });
+  paint();
+  buildFilterDock.paint = paint;
 }
 function setFilter(i, { dir = 1, source = 'ui', silent = false } = {}) {
   const n = FILTERS.length;
@@ -602,8 +618,8 @@ function setFilter(i, { dir = 1, source = 'ui', silent = false } = {}) {
     w.classList.remove('go'); void w.offsetWidth; w.classList.add('go');
     setTimeout(() => applyWebFilter(i), 180);
   } else applyWebFilter(i);
-  $('#filterName').textContent = f.name;
-  $$('#filterDock button[data-filter]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.filter === i));
+  $('#btnTheme').title = `지도 테마: ${f.name} (F)`;
+  buildFilterDock.paint?.();
   if (map) map.setFilter(i, source !== 'init');
   if (!silent && source !== 'init') pop(f.emoji, `${f.name}${source === 'gesture' ? ' · 스와이프' : source === 'td' ? ' · TouchDesigner' : ''}`);
   if (source !== 'td') sendTD({ type: 'filter', index: i, key: f.key, name: f.name });
@@ -819,6 +835,7 @@ function onKey(e) {
   if (e.key === 'Escape') {
     if (typing) { e.target.blur(); return; }
     if (document.body.classList.contains('panelOpen')) { setPanel(false); return; }
+    if (!$('#keyGuide').hidden) { $('#keyGuide').hidden = true; $('#btnKeys').setAttribute('aria-expanded', 'false'); return; }
     if ($('#tagDD').classList.contains('open')) { $('#tagDD').classList.remove('open'); return; }
     if (sheet.classList.contains('on')) { closeSheet(); return; }
     if (document.body.classList.contains('photo')) { togglePhoto(false); return; }
@@ -864,10 +881,8 @@ function onKey(e) {
     if (k === 'o' || k === 'O') { changeOutfit(); return; }
     if (k === 'k' || k === 'K') { togglePhoto(); return; }
     if (k === 'b' || k === 'B') { toggleSound(); return; }
-    if (k === 'l' || k === 'L') { setTime('next'); return; }
     return;
   }
-  if (k === 'l' || k === 'L') { setTime('next'); return; }
   if (k === 'k' || k === 'K') { togglePhoto(); return; }
   const movement = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D', 'q', 'e', 'Q', 'E', 'z', 'x', 'Z', 'X', '+', '-', '=', 'PageUp', 'PageDown'];
   if (movement.includes(k)) { e.preventDefault(); held.add(k.length === 1 ? k.toLowerCase() : k); map.stopTour(); $('#btnTour').setAttribute('aria-pressed', 'false'); return; }
@@ -1119,22 +1134,11 @@ async function savePhoto() {
   f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
 }
 // 시간대 (리얼 스트리트)
-function setTime(key) {
-  if (!map) return;
-  if (FILTERS[state.filter].key !== 'real') { toast('🕐 시간대는 ‘리얼 스트리트’ 필터에서 바꿀 수 있어요'); return; }
-  const k = map.setTime(key);
-  syncTimeDock();
-  const p = TIME_PRESETS.find((x) => x.key === k);
-  pop(p.emoji, `${p.label}${k === 'live' ? ' · 실제 해 위치' : ''}`);
-  sendTD({ type: 'time', key: k });
+// 시간대는 나누지 않고 항상 ‘지금’(실제 해 위치)으로 둡니다
+function setTime() {
+  if (map && map.timeKey !== 'live') map.setTime('live');
 }
-function syncTimeDock() {
-  const cur = map?.timeKey || 'live';
-  const cp = TIME_PRESETS.find((p) => p.key === cur);
-  $('#btnTime').firstChild.textContent = cp.emoji;
-  $('#btnTime .lb').textContent = cp.label;
-  $('#timeDock').innerHTML = TIME_PRESETS.map((p) => `<button data-time="${p.key}" aria-pressed="${p.key === cur}" title="${p.label} (L)">${p.emoji}<span>${p.label}</span></button>`).join('');
-}
+function syncTimeDock() { setTime(); }
 const sound = new StreetSound();
 function toggleSound() {
   const on = sound.toggle();
@@ -1223,10 +1227,13 @@ function bind() {
     if (e.target.id === 'writeForm') { e.preventDefault(); submitReview(e.target); }
   });
   $$('.mode-toggle button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
-  $('#btnFilter').addEventListener('click', () => setFilter(state.filter + 1));
   $('#btnCam').addEventListener('click', toggleCamera);
   $('#btnTD').addEventListener('click', toggleTD);
   $('#btnLogin').addEventListener('click', () => openLogin());
+  const keyBtn = $('#btnKeys'), keyGuide = $('#keyGuide');
+  const setKeys = (on) => { keyGuide.hidden = !on; keyBtn.setAttribute('aria-expanded', on); };
+  keyBtn.addEventListener('click', () => setKeys(keyGuide.hidden));
+  document.addEventListener('click', (e) => { if (!keyGuide.hidden && !keyGuide.contains(e.target) && e.target !== keyBtn) setKeys(false); });
   $('#profileButton').addEventListener('click', () => setPanel(!document.body.classList.contains('panelOpen')));
   $('#panelClose').addEventListener('click', () => setPanel(false));
   $('#panelBackdrop').addEventListener('click', () => setPanel(false));
@@ -1247,7 +1254,6 @@ function bind() {
   $('#btnAuto').addEventListener('click', toggleAuto);
   $('#btnTarget').addEventListener('click', () => nextTarget(1));
   $('#btnOutfit').addEventListener('click', changeOutfit);
-  $('#btnTime').addEventListener('click', () => setTime('next'));
   $('#btnPhoto').addEventListener('click', () => togglePhoto());
   $('#btnSound').addEventListener('click', toggleSound);
   $('#btnShot').addEventListener('click', savePhoto);
