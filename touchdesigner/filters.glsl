@@ -1,4 +1,4 @@
-// 공부각 × TouchDesigner — 카메라 필터 (웹의 지도 디자인 필터와 같은 8가지 · 순서도 js/filters.js 와 같음)
+// 공부각 × TouchDesigner — 카메라 필터 (웹의 지도 테마와 같은 4가지 · 순서도 js/filters.js 와 같음: 리얼 · 파스텔 · 네온 · 골든아워)
 // uFilter 현재 필터 · uPrev 이전 필터 · uMix 0→1 전환 · uTime 초
 uniform float uFilter;
 uniform float uPrev;
@@ -25,14 +25,6 @@ float edge(vec2 uv) {
   return clamp(length(vec2(gx, gy)) * 1.6, 0.0, 1.0);
 }
 
-vec3 heat(float t) {
-  t = clamp(t, 0.0, 1.0);
-  vec3 a = vec3(.06,.03,.25), b = vec3(.45,.05,.62), c = vec3(.95,.2,.3), d = vec3(1.,.62,.08), e = vec3(1.,.97,.75);
-  if (t < .25) return mix(a, b, t / .25);
-  if (t < .5) return mix(b, c, (t - .25) / .25);
-  if (t < .75) return mix(c, d, (t - .5) / .25);
-  return mix(d, e, (t - .75) / .25);
-}
 
 vec3 look(int f, vec2 uv) {
   vec3 c = texture(sTD2DInputs[0], uv).rgb;
@@ -56,29 +48,10 @@ vec3 look(int f, vec2 uv) {
     vec3 neon = mix(vec3(0.13, 0.9, 1.0), vec3(1.0, 0.24, 0.67), uv.x);
     return vec3(0.03, 0.02, 0.09) + neon * pow(e, 0.7) * 1.4 + c * 0.08;
   }
-  if (f == 2) {            // 블루프린트
-    vec2 g = abs(fract(uv * vec2(32.0, 18.0)) - 0.5);
-    float grid = 1.0 - smoothstep(0.0, 0.02, min(g.x, g.y) - 0.47);
-    return mix(vec3(0.06, 0.23, 0.4), vec3(0.93, 0.97, 1.0), e) + grid * 0.06;
-  }
-  if (f == 3) {            // 페이퍼 스케치
-    float ink = 1.0 - smoothstep(0.08, 0.5, e);
-    float paper = 0.94 + 0.06 * rand(floor(uv * 400.0));
-    float shade = mix(0.82, 1.0, smoothstep(0.2, 0.7, l));
-    return vec3(0.97, 0.94, 0.88) * paper * ink * shade;
-  }
-  if (f == 4) {            // 골든아워
-    vec3 w = c * vec3(1.18, 0.98, 0.78) + vec3(0.06, 0.02, -0.02);
-    w = mix(w, vec3(1.0, 0.55, 0.45), 0.12 * (1.0 - uv.y));
-    return w * mix(0.7, 1.05, vig);
-  }
-  if (f == 5) {            // 공부 히트맵 (서멀)
-    return heat(l * 0.9 + e * 0.35);
-  }
-  // 6 클레이 토이 — 포스터라이즈 + 외곽선
-  vec3 q = floor(c * 4.0 + 0.5) / 4.0;
-  q = mix(vec3(luma(q)), q, 1.5);
-  return q * (1.0 - smoothstep(0.25, 0.6, e) * 0.85);
+  // 2 골든아워
+  vec3 w = c * vec3(1.18, 0.98, 0.78) + vec3(0.06, 0.02, -0.02);
+  w = mix(w, vec3(1.0, 0.55, 0.45), 0.12 * (1.0 - uv.y));
+  return w * mix(0.7, 1.05, vig);
 }
 
 void main() {

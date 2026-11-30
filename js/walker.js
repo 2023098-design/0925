@@ -9,6 +9,7 @@
    ──────────────────────────────────────────────────────────── */
 import * as THREE from 'three';
 import { makePerson, animPerson, OUTFITS } from './person.js';
+import { loadRealPeople } from './realperson.js';
 
 const R = 560;
 const CELL = 1;
@@ -60,6 +61,7 @@ export class Walker {
   }
 
   async load() {
+    await loadRealPeople();
     this.makeModel();
     this.buildGrid();
     this.buildDoors();

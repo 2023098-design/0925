@@ -42,6 +42,9 @@ const SURF = {
   roadMajor: 2, roadMinor: 2, side: 3, green: 4, bank: 4, path: 5, curb: 6, cross: 6, marks: 6, roofx: 6, water: 7,
 };
 const VCOL = new Set(['marks', 'roofx']);
+// 사진 텍스처 (assets/tex/) — A 아스팔트 · P 보도블록 · B 벽돌 · S 회벽 · G 잔디 · R 옥상
+const TEX_KEYS = ['A', 'P', 'B', 'S', 'G', 'R'];
+const TEX_FILES = { A: 'asphalt', P: 'pavers', B: 'brick', S: 'stucco', G: 'grass', R: 'roof' };
 
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -89,6 +92,10 @@ const GradeShader = {
 const SURF_COMMON = `
   uniform float uThermal, uClay, uTime, uFlat, uWin, uNight, uEnv; uniform vec3 uLitCol; uniform vec4 uSpots[12];
   varying vec3 vWPos; varying vec3 vWN; varying vec4 vBid; varying vec2 vUv0;
+  // 사진 텍스처 (Higgsfield 로 만든 아스팔트 · 보도블록 · 벽돌 · 외벽 · 잔디 · 옥상) — uTexOn 0 이면 절차적 무늬만
+  uniform sampler2D uTexA, uTexP, uTexB, uTexS, uTexG, uTexR; uniform float uTexOn;
+  uniform vec3 uMeanA, uMeanP, uMeanS, uMeanG, uMeanR;
+  vec3 tx(sampler2D t, vec2 uv){ vec3 c = texture2D(t, uv).rgb; return c * c; }
   float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
     return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
@@ -131,6 +138,13 @@ const SURF_MAIN = `
     if (kind > .5) fac = mix(vec3(.6,.34,.27), vec3(.7,.43,.33), fract(r * 5.1));
     fac = lin(fac);
     float u = vUv0.x;
+    {
+      float isBrick = step(pr, .34) + step(.85, pr) + step(.5, kind);
+      vec2 wuv = vec2(u, y);
+      vec3 brick = tx(uTexB, wuv / 1.65) * mix(.85, 1.1, fract(r * 3.7));
+      vec3 stucco = fac * tx(uTexS, wuv / 3.2) / max(uMeanS * uMeanS, vec3(.05));
+      fac = mix(fac, isBrick > .5 ? brick : stucco, uTexOn);
+    }
     fac *= .9 + .14 * vn(vec2(u, y) * .8) * det + .08 * vn(vec2(u * .12, y * .09) + r * 40.);
     float fy = y / 3.2, flr = floor(fy), ffy = fract(fy), fwY = fwidth(fy);
     float bay = 2.5 + fract(r * 7.1) * 1.7;
@@ -167,6 +181,7 @@ const SURF_MAIN = `
     float rp = fract(r * 5.3);
     vec3 roofC = rp < .5 ? vec3(.37, .56, .45) : rp < .85 ? vec3(.63, .63, .61) : vec3(.56, .39, .31);
     roofC = lin(roofC) * (.8 + .3 * fbm(vWPos.xz * .35));
+    roofC = mix(roofC, rp < .5 ? tx(uTexR, vWPos.xz / 6.) : roofC * tx(uTexS, vWPos.xz / 5.) / max(uMeanS * uMeanS, vec3(.05)), uTexOn);
     c = mix(c, roofC, roof);
     realC = c * diffuse;
     flatC = mix(diffuse, diffuse * vec3(.6, .66, .78), wm * uWin * .75);
@@ -176,6 +191,8 @@ const SURF_MAIN = `
     float n = fbm(vWPos.xz * .55);
     float pat = smoothstep(.6, .66, vn(vWPos.xz * .045 + 3.));
     realC = diffuse * (.84 + (.3 * n + .12 * (vn(vWPos.xz * 7.) - .5)) * det) * (1. - .14 * pat);
+    vec3 asph = diffuse * tx(uTexA, vWPos.xz / 4.5) / max(uMeanA * uMeanA, vec3(.02)) * (.92 + .16 * n);
+    realC = mix(realC, asph * (1. - .1 * pat), uTexOn);
     gloss = .15 * uNight;
   }
 #elif SURF == 3
@@ -190,6 +207,7 @@ const SURF_MAIN = `
     float fwT = max(fwidth(t.x), fwidth(t.y));
     float e = min(min(tf.x, 1. - tf.x), min(tf.y, 1. - tf.y));
     pv *= 1. - .32 * (1. - smoothstep(.03, .03 + fwT * 1.5, e)) * (1. - smoothstep(.3, .8, fwT));
+    pv = mix(pv, diffuse * tx(uTexP, vec2(vUv0.x, vv * 3.) / 1.8) / max(uMeanP * uMeanP, vec3(.05)), uTexOn);
     pv = mix(pv, lin(vec3(.94, .76, .14)), band(vv, .62, .72, .004) * .95);
     pv = mix(pv, diffuse * .88, step(vv, 0.) + step(1., vv));
     realC = pv;
@@ -198,6 +216,7 @@ const SURF_MAIN = `
   {
     float n = fbm(vWPos.xz * .22);
     realC = diffuse * (.72 + .5 * n) * mix(vec3(1.), vec3(1.12, 1.05, .78), vn(vWPos.xz * .04));
+    realC = mix(realC, diffuse * tx(uTexG, vWPos.xz / 2.5) / max(uMeanG * uMeanG, vec3(.03)) * (.85 + .3 * n), uTexOn);
   }
 #elif SURF == 5
   {
@@ -208,7 +227,7 @@ const SURF_MAIN = `
     float e = min(min(tf.x, 1. - tf.x), min(tf.y, 1. - tf.y));
     vec3 pv = diffuse * (.86 + .2 * h21(floor(t)) * det + .1 * vn(vWPos.xz * .1));
     pv *= 1. - .25 * (1. - smoothstep(.03, .03 + fwT * 1.5, e)) * (1. - smoothstep(.3, .8, fwT));
-    realC = pv;
+    realC = mix(pv, diffuse * tx(uTexP, vWPos.xz / 1.8) / max(uMeanP * uMeanP, vec3(.05)), uTexOn * .85);
   }
 #elif SURF == 6
   realC = diffuse * (.86 + .18 * vn(vWPos.xz * 2.3) * det);
@@ -254,7 +273,15 @@ export class Map3D {
       uFlat: { value: 0 }, uWin: { value: 1 }, uNight: { value: 0 }, uEnv: { value: 0 },
       uLitCol: { value: new THREE.Color('#ffc987') },
       uSpots: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, 0, 0, 60)) },
+      uTexOn: { value: 0 },
     };
+    // 사진 텍스처 자리 (불러오기 전에는 회색 1px)
+    const blank = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
+    blank.needsUpdate = true;
+    for (const k of TEX_KEYS) {
+      this.uniforms[`uTex${k}`] = { value: blank };
+      this.uniforms[`uMean${k}`] = { value: new THREE.Vector3(0.5, 0.5, 0.5) };
+    }
   }
 
   /* ── 준비 ─────────────────────────────────────────── */
@@ -320,6 +347,7 @@ export class Map3D {
     this.composer.addPass(new OutputPass());
 
     await this.loadModel();
+    this.loadTextures();
     this.buildPins();
     this.buildDust();
     this.cb.onProgress?.(0.95, '가로등 · 간판 · 차를 거리에 놓는 중…');
@@ -375,6 +403,30 @@ export class Map3D {
         if (xhr.total) this.cb.onProgress?.(0.1 + 0.75 * (xhr.loaded / xhr.total), `지도 데이터 ${Math.round(xhr.loaded / 1024)}KB 받는 중…`);
       }, reject);
     });
+  }
+
+  // 사진 텍스처를 불러와 평균색을 구해 둡니다 (평균으로 나눠 '무늬'만 쓰면 테마 색이 유지됨)
+  loadTextures() {
+    const loader = new THREE.TextureLoader();
+    const aniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    let n = 0;
+    for (const k of TEX_KEYS) {
+      loader.load(`./assets/tex/${TEX_FILES[k]}.jpg`, (t) => {
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.anisotropy = aniso;
+        t.colorSpace = THREE.NoColorSpace;   // 셰이더에서 직접 선형으로 바꿈
+        const cv = document.createElement('canvas');
+        cv.width = cv.height = 8;
+        const g = cv.getContext('2d');
+        g.drawImage(t.image, 0, 0, 8, 8);
+        const d = g.getImageData(0, 0, 8, 8).data;
+        const m = [0, 0, 0];
+        for (let i = 0; i < d.length; i += 4) { m[0] += d[i]; m[1] += d[i + 1]; m[2] += d[i + 2]; }
+        this.uniforms[`uMean${k}`].value.set(m[0] / 16320, m[1] / 16320, m[2] / 16320);
+        this.uniforms[`uTex${k}`].value = t;
+        if (++n === TEX_KEYS.length) this.uniforms.uTexOn.value = 1;
+      }, undefined, () => console.warn(`텍스처를 불러오지 못했어요: ${TEX_FILES[k]}`));
+    }
   }
 
   materialFor(role, mesh) {
@@ -678,7 +730,7 @@ export class Map3D {
     this.skySys.setActive(real);
     this.scene.background = real ? null : this.skyTex;
     this.scene.environmentIntensity = 0.55;
-    if (this.city) this.city.group.visible = real || ['pastel', 'golden', 'clay', 'neon'].includes(FILTERS[index].key);
+    if (this.city) this.city.group.visible = real || ['pastel', 'golden', 'neon'].includes(FILTERS[index].key);
     const from = this.snapshot();
     const to = this.targetOf(f);
     this.lastRealUpdate = performance.now();

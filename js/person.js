@@ -3,12 +3,13 @@
    내 캐릭터와 거리를 걷는 행인이 같이 씁니다.
    ──────────────────────────────────────────────────────────── */
 import * as THREE from 'three';
+import { realReady, makeRealPerson, animRealPerson } from './realperson.js';
 
 export const OUTFITS = [
-  { n: '셔츠', top: '#f3f1ea', bottom: '#4b6fa6', hair: '#2a1f1a', bag: '#2f3a4a', skin: '#f0c8a4' },
-  { n: '니트', top: '#2d2f36', bottom: '#9ab6d8', hair: '#3a2a20', bag: '#c9a36a', skin: '#f0c8a4' },
-  { n: '후디', top: '#d65a57', bottom: '#34363c', hair: '#1c1a19', bag: '#f2c230', skin: '#e9bd97' },
-  { n: '카디건', top: '#9fbf8f', bottom: '#e6dfcf', hair: '#5a3a26', bag: '#8a5a34', skin: '#f3d0ae' },
+  { n: '트렌치코트', real: 0, top: '#f3f1ea', bottom: '#4b6fa6', hair: '#2a1f1a', bag: '#2f3a4a', skin: '#f0c8a4' },
+  { n: '후디', real: 1, top: '#2d2f36', bottom: '#9ab6d8', hair: '#3a2a20', bag: '#c9a36a', skin: '#f0c8a4' },
+  { n: '트렌치코트 · 밝은 색', real: 0, tint: '#fff4e6', top: '#d65a57', bottom: '#34363c', hair: '#1c1a19', bag: '#f2c230', skin: '#e9bd97' },
+  { n: '후디 · 회색', real: 1, tint: '#d9dde3', top: '#9fbf8f', bottom: '#e6dfcf', hair: '#5a3a26', bag: '#8a5a34', skin: '#f3d0ae' },
 ];
 
 const TOPS = ['#f3f1ea', '#2d2f36', '#c94f4f', '#6f8fb5', '#e7c879', '#8aa77b', '#b79ac4', '#e8e2d4', '#23252b'];
@@ -18,8 +19,9 @@ const SKIN = ['#f0c8a4', '#e9bd97', '#f3d0ae'];
 const BAGS = ['#2f3a4a', '#c9a36a', '#8a5a34', '#e0523f'];
 const pk = (a) => a[(Math.random() * a.length) | 0];
 
+const TINTS = [null, null, '#f2e9dc', '#dfe6ee', '#e9dfe6', '#e3ead8', '#d8d2cc'];
 export function randomOutfit() {
-  return { top: pk(TOPS), bottom: pk(BOTS), hair: pk(HAIR), skin: pk(SKIN), bag: Math.random() < 0.5 ? pk(BAGS) : null };
+  return { real: Math.random() < 0.55 ? 0 : 1, tint: pk(TINTS), top: pk(TOPS), bottom: pk(BOTS), hair: pk(HAIR), skin: pk(SKIN), bag: Math.random() < 0.5 ? pk(BAGS) : null };
 }
 
 const MATS = new Map();
@@ -57,7 +59,9 @@ function part(parent, sx, sy, sz, material, x, y, z) {
 }
 
 // 크기: 약 1.7m (원본 2m 블록 캐릭터를 0.85배)
+// 실사 캐릭터(assets/people/*.glb)를 불러왔으면 그것을, 아니면 블록 캐릭터를 만듭니다
 export function makePerson(o) {
+  if (realReady()) { const rp = makeRealPerson(o.real ?? 0, o.tint || null); if (rp) return rp; }
   const root = new THREE.Group();
   const body = new THREE.Group();
   body.scale.setScalar(0.85);
@@ -102,6 +106,7 @@ export function makePerson(o) {
 // amt: 0(서 있음)~1(걷기), spd: m/s, run: 달리기
 export function animPerson(p, amt, dt, spd, run = false) {
   const u = p.userData;
+  if (u.real) { animRealPerson(p, amt, dt, spd, run); return; }
   u.ph += dt * (spd * 1.9 + 1);
   const s = Math.sin(u.ph) * (run ? 1.05 : 0.7) * amt;
   u.legs[0].rotation.x = s;

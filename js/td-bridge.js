@@ -3,7 +3,7 @@
    TouchDesigner 의 Web Server DAT(포트 9980)가 손 제스처를 JSON 으로 보냅니다.
      TD → 웹 : {"type":"cursor","x":0.4,"y":0.6} · {"type":"swipe","dir":"right"} · {"type":"pinchstart"} …
                {"type":"filter","index":3} · {"type":"mode","mode":"map"} · {"type":"key","key":"Tab"}
-     웹 → TD : {"type":"filter","index":3,"name":"페이퍼 스케치"} · {"type":"state","mode":"map"} · {"type":"hello",…}
+     웹 → TD : {"type":"filter","index":3,"name":"골든아워"} · {"type":"state","mode":"map"} · {"type":"hello",…}
    https 로 배포된 페이지에서도 Chrome 은 ws://localhost 연결을 허용합니다.
    다른 주소를 쓰려면  ?td=ws://192.168.0.10:9980
    ──────────────────────────────────────────────────────────── */

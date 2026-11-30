@@ -30,7 +30,7 @@ let state = {
   tags: [],
   sortBy: 'rating',
   mode: 'web',
-  filter: LS.get('gbk_filter2', 0),
+  filter: LS.get('gbk_filter3', 0),
   selectedId: null,
   writing: false,
   user: LS.get('gbk_user', null),
@@ -608,7 +608,7 @@ function setFilter(i, { dir = 1, source = 'ui', silent = false } = {}) {
   i = ((i % n) + n) % n;
   if (i === state.filter && source !== 'init') return;
   state.filter = i;
-  LS.set('gbk_filter2', i);
+  LS.set('gbk_filter3', i);
   document.body.classList.toggle('real', FILTERS[i].key === 'real');
   const f = FILTERS[i];
   if (source !== 'init') {
@@ -848,8 +848,6 @@ function onKey(e) {
   if (k === 'm' || k === 'M') { setMode(state.mode === 'web' ? 'map' : 'web'); return; }
   if (k === 'f' || k === 'F') { setFilter(state.filter + (e.shiftKey ? -1 : 1), { dir: e.shiftKey ? -1 : 1, source: 'key' }); return; }
   if (k === 'c' || k === 'C') { toggleCamera(); return; }
-  if (k === 't' || k === 'T') { toggleTD(); return; }
-  if (k === 'p' || k === 'P') { togglePomo(); return; }
   if (k === '?') { $('#helpDlg').showModal(); return; }
   if (k === '/') { e.preventDefault(); (state.mode === 'map' ? $('#mapSearch') : $('#search')).focus(); if (state.mode === 'web') $('#list').scrollIntoView({ behavior: 'smooth' }); return; }
 

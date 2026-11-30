@@ -239,8 +239,9 @@ body.mode-map .sheet .detailPhoto.noimg { display: flex; align-items: center; ju
 .themeMenu [role="option"][aria-selected="true"]::after { content: '✓'; margin-left: auto; font-weight: 700; }
 
 .filter-dock, .time-dock, .map-hints { display: none !important; }
-.keyInfoBtn { position: absolute; top: calc(var(--top) + 12px); right: 100px; z-index: 6; width: 34px; height: 34px; padding: 0; border-radius: 50%; cursor: pointer;
-  border: 1px solid var(--r-line); background: rgba(255, 255, 255, .92); color: var(--r-cyanDeep); font: italic 800 17px Georgia, 'Times New Roman', serif;
+.keyInfoBtn { position: absolute; top: calc(var(--top) + 12px); right: 86px; z-index: 6; height: 36px; padding: 0 14px 0 6px; border-radius: 999px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 7px; font: 700 14px var(--r-font);
+  border: 1px solid var(--r-line); background: rgba(255, 255, 255, .92); color: var(--r-cyanDeep);
   box-shadow: 0 4px 16px rgba(0, 210, 255, .25); backdrop-filter: blur(6px); }
 .keyInfoBtn:hover, .keyInfoBtn[aria-expanded="true"] { border-color: var(--r-cyan); box-shadow: 0 6px 20px rgba(0, 210, 255, .4); }
 .keyGuide { position: absolute; top: calc(var(--top) + 54px); right: 20px; z-index: 7; width: min(430px, calc(100vw - 40px)); padding: 16px 18px;
@@ -252,3 +253,11 @@ body.mode-map .sheet .detailPhoto.noimg { display: flex; align-items: center; ju
 .keyGuide .sub { color: var(--r-muted); }
 body.walking .keyInfoBtn { top: calc(var(--top) + 112px); right: 20px; }
 body.walking .keyGuide { top: calc(var(--top) + 154px); }
+
+/* 3D 맵 라벨(공간 이름표)이 왼쪽 목록 · 버튼 위로 올라오지 않게:
+   라벨 층을 하나의 층으로 묶고, 지도 UI 층을 그 위에 둡니다 */
+#map3d .labels { z-index: 1; }
+#map3d .map-ui { z-index: 2; }
+
+.keyInfoBtn i { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: italic 800 14px Georgia, 'Times New Roman', serif;
+  color: #fff; background: var(--r-cyanDeep); }
