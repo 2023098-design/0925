@@ -577,7 +577,7 @@ function renderMapList() {
   $('#mapList').innerHTML = list.map((p) => {
     const s = statsOf(p);
     return `<li data-id="${p.id}" class="${state.selectedId === p.id ? 'sel' : ''}" style="--c:${catOf(p).c}" tabindex="0">
-      <span class="n">${catOf(p).e}</span><span><b>${esc(p.name)}</b><small>${esc(p.category)} · 리뷰 ${s.count}</small></span>
+      <span class="n">${p.id === 12 ? '📚' : catOf(p).e}</span><span><b>${esc(p.name)}</b><small>${esc(p.category)} · 리뷰 ${s.count}</small></span>
       <span class="r">${s.avg === null ? '<small>–</small>' : `<span style="color:#ffb400">★</span>${s.avg.toFixed(1)}`}</span></li>`;
   }).join('');
   if (map) map.setDim(kw ? list.map((p) => p.id) : null);
