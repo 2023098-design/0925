@@ -608,6 +608,8 @@ export class Walker {
     if (this.room) {
       this.room.update(dt, time, this.pos);
       this.seatNear = this.seat ? null : this.room.seatNear(this.pos.x, this.pos.z);
+      const bp = this.room.boardPos;
+      this.boardNear = !this.seat && !!bp && Math.hypot(bp.x - this.pos.x, bp.z - this.pos.z) < 1.6;
     }
     u.shadow.position.y = -this.air + 0.02;
     u.shadow.scale.setScalar(1 / (1 + this.air * 0.6));

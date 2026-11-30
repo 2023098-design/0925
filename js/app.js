@@ -852,6 +852,7 @@ function onKey(e) {
   // 매장 안에서는 F = 의자에 앉기 · 일어나기, R = 리뷰 · 메뉴 창
   if ((k === 'f' || k === 'F') && map?.walking && map.walker.room) { map.walker.toggleSeat(); return; }
   if ((k === 'r' || k === 'R') && map?.walking && map.walker.room) { openCafePanel(); return; }
+  if ((k === 'p' || k === 'P') && map?.walking && map.walker.room) { openBoard(); return; }
   if (k === 'f' || k === 'F') { setFilter(state.filter + (e.shiftKey ? -1 : 1), { dir: e.shiftKey ? -1 : 1, source: 'key' }); return; }
   if (k === 'c' || k === 'C') { toggleCamera(); return; }
   if (k === '?') { $('#helpDlg').showModal(); return; }
@@ -1066,7 +1067,7 @@ function walkFrame(w) {
     const name = esc(placeName(id));
     let html;
     if (w.room && w.seat) html = `🪑 <b>${esc(placeName(w.roomId))}</b> 자리에 앉았어요 · 움직이면 일어나요 <button data-seat>일어나기 <kbd>F</kbd></button>`;
-    else if (w.room) html = `☕ <b>${esc(placeName(w.roomId))}</b> 매장 안 ${w.seatNear ? '<button data-seat>🪑 앉기 <kbd>F</kbd></button>' : '· 빈 의자 가까이 가면 앉을 수 있어요'} <button data-room>🚪 나가기 <kbd>I</kbd></button>`;
+    else if (w.room) html = `${w.roomId === 7 ? '☕' : '📚'} <b>${esc(placeName(w.roomId))}</b> ${w.boardNear ? '<button data-board>📌 게시판 보기 <kbd>P</kbd></button>' : w.seatNear ? '<button data-seat>🪑 앉기 <kbd>F</kbd></button>' : '· 빈 의자에 앉거나 게시판에 메모를 남겨 보세요'} <button data-room>🚪 나가기 <kbd>I</kbd></button>`;
     else if (w.arrived) html = `🎉 <b>${esc(placeName(w.arrived))}</b> 도착! ${w.canEnter() ? '<button data-room>☕ 안으로 들어가기 <kbd>I</kbd></button>' : ''}<button data-open="${w.arrived}">상세 보기 ⏎</button>`;
     else if (w.target) html = `🧭 목적지 <b>${name}</b> ${arrow} ${Math.round(br.dist)}m · 걸어서 약 ${Math.max(1, Math.round(br.dist / 1.3 / 60))}분${w.auto ? ' · 자동 걷기 중' : ''}`;
     else html = `📍 가장 가까운 곳 <b>${name}</b> ${arrow} ${Math.round(br.dist)}m`;
@@ -1152,6 +1153,7 @@ async function renderCafePanel() {
   $('#cafeRating').innerHTML = s.avg === null ? '아직 리뷰가 없어요' : `<span class="stars">★</span> ${s.avg.toFixed(1)} · 리뷰 ${s.count}개`;
   $$('#cafePanel [data-ctab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.ctab === cafePanel.tab)));
   const box = $('#cafeScroll');
+  if (cafePanel.tab === 'board') { await loadMemos(); renderBoard(box, id); return; }
   if (cafePanel.tab === 'reviews') {
     const reviews = state.reviews.filter((r) => r.placeId === id).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id);
     box.innerHTML = `${reviews.length ? reviews.map(reviewHTML).join('') : '<p class="cafeNote">아직 리뷰가 없어요</p>'}
@@ -1207,6 +1209,59 @@ function toggleRoom(id) {
     toggleRoom.busy = false;
   }, 320);
 }
+/* ── 매장 · 스터디 공간 게시판 (메모) ──────────────────
+   예시 메모(data/memos.json) + 이 브라우저에서 쓴 메모(localStorage gbk_memos)
+   다른 사람과 실시간으로 같이 보려면 서버(server/)나 외부 저장소가 필요해요 */
+const MEMO_COL = { yellow: '#fff2a8', pink: '#ffc9d6', mint: '#c8f0d8', blue: '#c9e2ff' };
+async function loadMemos() {
+  if (cafePanel.memoSeed) return;
+  try { cafePanel.memoSeed = (await fetch('./data/memos.json', { cache: 'no-cache' }).then((r) => r.json())).memos || []; } catch { cafePanel.memoSeed = []; }
+}
+function memosOf(id) {
+  const seed = (cafePanel.memoSeed || []).filter((m) => m.placeId === id).map((m) => ({ ...m, author: userName(m.userId) ?? '탈퇴한 사용자', sample: true }));
+  const mine = LS.get('gbk_memos', []).filter((m) => m.placeId === id).map((m) => ({ ...m, mine: true }));
+  return [...seed, ...mine].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id);
+}
+function renderBoard(box, id) {
+  const list = memosOf(id);
+  const who = state.user?.nickname || '익명';
+  box.innerHTML = `
+    <form class="memoForm" id="memoForm">
+      <textarea id="memoText" maxlength="120" rows="3" placeholder="메모를 남겨 보세요 — 자리 팁 · 응원 · 스터디원 구해요… (120자)"></textarea>
+      <div class="memoRow">
+        <span class="memoColors" role="radiogroup" aria-label="메모지 색">${Object.entries(MEMO_COL).map(([k, c], i) => `<label><input type="radio" name="memoColor" value="${k}" ${i === 0 ? 'checked' : ''}><span style="background:${c}"></span></label>`).join('')}</span>
+        <small>${esc(who)}(으)로</small>
+        <button class="memoPost">📌 붙이기</button>
+      </div>
+    </form>
+    <div class="memoGrid">${list.length ? list.map((m) => `
+      <article class="memo" style="background:${MEMO_COL[m.color] || MEMO_COL.yellow}">
+        <p>${esc(m.text)}</p>
+        <footer><b>${esc(m.author)}</b>${m.sample ? '<span class="sample">예시</span>' : ''} · ${esc(m.createdAt)}${m.mine ? ` <button type="button" class="memoDel" data-memodel="${m.id}" aria-label="메모 지우기">지우기</button>` : ''}</footer>
+      </article>`).join('') : '<p class="cafeNote">아직 메모가 없어요. 첫 메모를 남겨 보세요 ✏️</p>'}</div>
+    <p class="cafeNote">내가 쓴 메모는 이 브라우저에 저장돼요 · 예시 메모는 서비스 시연용이에요</p>`;
+}
+function syncBoard3D() {
+  const w = map?.walker;
+  if (w?.room && w.roomId === cafePanel.id) w.room.drawBoard?.(memosOf(cafePanel.id).map((m) => ({ text: m.text, author: m.author, color: m.color })));
+}
+function postMemo(form) {
+  const text = form.querySelector('#memoText').value.trim();
+  if (text.length < 2) { toast('메모를 2자 이상 적어 주세요'); return; }
+  const color = form.querySelector('input[name=memoColor]:checked')?.value || 'yellow';
+  const mine = LS.get('gbk_memos', []);
+  mine.push({ id: Date.now(), placeId: cafePanel.id, userId: state.user?.id ?? 'guest', author: state.user?.nickname || '익명', text, color, createdAt: new Date().toISOString().slice(0, 10) });
+  LS.set('gbk_memos', mine);
+  renderCafePanel(); syncBoard3D();
+  pop('📌', '메모를 붙였어요');
+}
+function deleteMemo(memoId) {
+  LS.set('gbk_memos', LS.get('gbk_memos', []).filter((m) => m.id !== memoId));
+  renderCafePanel(); syncBoard3D();
+  toast('메모를 지웠어요');
+}
+function openBoard() { cafePanel.tab = 'board'; renderCafePanel(); openCafePanel(true); }
+
 function onRoom(id, inside) {
   document.body.classList.toggle('inroom', inside);
   // 잔잔한 피아노 배경 음악 (카페 / 스터디)
@@ -1214,11 +1269,19 @@ function onRoom(id, inside) {
   if (sound.on) sound.master?.gain.setTargetAtTime(inside ? 0.08 : 0.5, sound.ctx.currentTime, 0.5);   // 거리 소리는 작게
   cafePanel.id = inside ? id : null;
   $('#cafePanel').hidden = !inside;
-  if (inside) { cafePanel.tab = 'menu'; cafePanel.switched = false; renderCafePanel(); openCafePanel(window.innerWidth > 900); }
+  if (inside) {
+    // 메뉴 탭은 카페일 때만 (스터디카페는 리뷰 · 게시판만)
+    const isCafe = state.places.find((p) => p.id === id)?.category === '카페';
+    $('#cafeMenuTab').hidden = !isCafe;
+    $('#cafeTabLabel').textContent = isCafe ? '📋 메뉴 · 리뷰 · 게시판' : '📋 리뷰 · 게시판';
+    cafePanel.tab = isCafe ? 'menu' : 'reviews'; cafePanel.switched = false;
+    renderCafePanel(); openCafePanel(window.innerWidth > 900);
+    loadMemos().then(syncBoard3D);
+  }
   if (inside) {
     openGuide(false);
     pop('☕', `${placeName(id)} 안으로`);
-    toast(`${id === 7 ? '☕' : '📚'} ${placeName(id)}에 들어왔어요 — 빈 의자 앞에서 F 로 앉아 공부하기 · R 리뷰 · 메뉴 창 · B 음악 끄기 · 문으로 나가면 밖으로`);
+    toast(`${id === 7 ? '☕' : '📚'} ${placeName(id)}에 들어왔어요 — F 앉아 공부하기 · 📌 게시판에 메모 남기기 · B 음악 끄기 · 문으로 나가면 밖으로`);
   } else pop('🚪', '밖으로 나왔어요');
   // 걸어 나오면 페이드 없이 바뀌므로 짧게 깜빡
   const fade = $('#roomFade');
@@ -1359,6 +1422,9 @@ function bind() {
     if (card) { openPlace(+card.dataset.id); return; }
     if (t.closest('[data-room]')) { toggleRoom(); return; }
     if (t.closest('[data-seat]')) { map?.walker?.toggleSeat(); return; }
+    if (t.closest('[data-board]')) { openBoard(); return; }
+    const md = t.closest('[data-memodel]');
+    if (md) { deleteMemo(+md.dataset.memodel); return; }
     const ctab = t.closest('[data-ctab]');
     if (ctab) { cafePanel.tab = ctab.dataset.ctab; renderCafePanel(); return; }
     if (t.closest('#cafeTab')) { openCafePanel(true); return; }
@@ -1402,6 +1468,7 @@ function bind() {
   });
   document.addEventListener('submit', (e) => {
     if (e.target.id === 'writeForm') { e.preventDefault(); submitReview(e.target); }
+    if (e.target.id === 'memoForm') { e.preventDefault(); postMemo(e.target); }
   });
   $$('.mode-toggle button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
   $('#btnCam').addEventListener('click', toggleCamera);

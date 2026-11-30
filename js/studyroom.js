@@ -234,6 +234,8 @@ class StudyRoom extends Interior {
     this.solid(-W - 1, -2, DOOR_X - DOOR, 0.15);
     this.solid(DOOR_X + DOOR, -2, W + 1, 0.15);
 
+    // 게시판 — 입구 벽 (들어와서 뒤돌면 보임)
+    this.addBoard({ x: 0.6, z: 0.02, y: 1.6, ry: 0, w: 1.8, h: 1.15 });
     // 창밖 풍경 판 (들어올 때 실제 지도를 찍어서 붙임)
     this.views = [];
     const view = (w, h, pos, ry) => {

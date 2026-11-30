@@ -226,6 +226,8 @@ class WithStudyRoom extends Interior {
     this.solid(DOOR_X + DOOR, -2, W + 1, 0.15);
     for (const z of [4.6, 8.6]) this.solid(-W - 0.1, z - 0.3, -W + 0.5, z + 0.3);
 
+    // 게시판 — 입구 벽 오른쪽 (들어와서 뒤돌면 보임)
+    this.addBoard({ x: 3.3, z: 0.02, y: 1.6, ry: 0, w: 1.8, h: 1.15 });
     // 창밖 풍경 판
     this.views = [];
     const view = (w, h, pos, ry) => {

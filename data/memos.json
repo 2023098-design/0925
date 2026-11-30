@@ -1,0 +1,14 @@
+{
+  "_설명": "매장 · 스터디 공간 안 게시판의 예시 메모 (서비스 시연용). 사용자가 쓴 메모는 브라우저 localStorage(gbk_memos)에 따로 저장. userId 는 seed/users.json 의 id",
+  "memos": [
+    { "id": 9001, "placeId": 7, "userId": 1, "text": "2층 창가 자리 콘센트 있어요! 오후 3시쯤 자리 잘 나요 ☀️", "color": "yellow", "createdAt": "2026-11-21" },
+    { "id": 9002, "placeId": 7, "userId": 3, "text": "시험기간 다들 화이팅 💪 라떼 마시면서 버티는 중", "color": "pink", "createdAt": "2026-11-25" },
+    { "id": 9003, "placeId": 7, "userId": 4, "text": "안쪽 소파 자리가 제일 조용해요", "color": "mint", "createdAt": "2026-11-27" },
+    { "id": 9004, "placeId": 2, "userId": 2, "text": "창가 바 테이블에서 보는 노을 최고예요 🌇", "color": "yellow", "createdAt": "2026-11-18" },
+    { "id": 9005, "placeId": 2, "userId": 5, "text": "같이 공부할 스터디원 구해요! 토익 900 목표", "color": "blue", "createdAt": "2026-11-24" },
+    { "id": 9006, "placeId": 2, "userId": 6, "text": "물 마실 곳은 입구 오른쪽에 있어요", "color": "mint", "createdAt": "2026-11-26" },
+    { "id": 9007, "placeId": 1, "userId": 1, "text": "24시간이라 새벽에도 사람 있어요. 조용히 부탁드려요 🤫", "color": "pink", "createdAt": "2026-11-20" },
+    { "id": 9008, "placeId": 1, "userId": 3, "text": "1인 칸 5번 자리 스탠드 밝아서 좋아요", "color": "yellow", "createdAt": "2026-11-23" },
+    { "id": 9009, "placeId": 1, "userId": 2, "text": "기말 끝나면 다 같이 치킨 먹어요 🍗", "color": "blue", "createdAt": "2026-11-28" }
+  ]
+}

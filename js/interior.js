@@ -597,6 +597,8 @@ export class Interior {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), poolM);
       m.rotation.x = -Math.PI / 2; m.position.set(x + (rnd() - 0.5) * 0.4, 0.004, z); G.add(m);
     }
+    // 게시판 — 오른쪽 벽 (진열대 지나 좌석 들어가기 전)
+    this.addBoard({ x: W - 0.06, z: 13.7, y: 1.65, ry: -Math.PI / 2, w: 1.8, h: 1.15 });
     // 진짜 빛 (그림자 없이) — 따뜻한 전구색
     this.lights = [];
     for (const [x, z, i] of [[-3, 4, 7], [0.5, 7, 6], [3.5, 5, 6], [0, 13, 7], [-3, 17, 8], [2, 17, 8], [-3, 22.5, 8], [2.5, 22.5, 8]]) {
@@ -636,6 +638,72 @@ export class Interior {
     return this.mirror ? { x: this.origin.x - lx, z: this.origin.z + lz, yaw: -c.ry } : { x: this.origin.x + lx, z: this.origin.z + lz, yaw: c.ry };
   }
   update(dt, time, player) { this.npcs?.update(dt, time, player); this.updateStudy(dt, time); }
+
+  /* ── 게시판 (코르크판 + 메모지) ─────────────────────
+     spot: 방 로컬 {x, z, y, ry(앞면이 보는 방향), w, h} — 각 방 build() 에서 부름 */
+  addBoard(spot) {
+    const { x, z, y = 1.6, ry = 0, w = 1.7, h = 1.1 } = spot;
+    const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry;
+    const wood = new THREE.MeshStandardMaterial({ color: '#8a5e3a', roughness: 0.6 });
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, h + 0.1, 0.05), wood); frame.position.z = 0.02; frame.castShadow = true; g.add(frame);
+    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = Math.round(1024 * h / w);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }));
+    face.position.z = 0.05; g.add(face);
+    this.group.add(g);
+    this.board = { g, cv, tex, spot: { x, z, ry } };
+    this.drawBoard([]);
+  }
+  // 게시판 앞(방 안쪽 0.9m) 지도 좌표 — 가까이 가면 「게시판 보기」
+  get boardPos() {
+    if (!this.board) return null;
+    const { x, z, ry } = this.board.spot;
+    const lx = x + Math.sin(ry) * 0.9, lz = z + Math.cos(ry) * 0.9;
+    return { x: this.origin.x + (this.mirror ? -lx : lx), z: this.origin.z + lz };
+  }
+  // 메모 목록을 코르크판 그림으로 (최근 것 위주로 9장까지)
+  drawBoard(memos) {
+    const B = this.board;
+    if (!B) return;
+    const { cv } = B, g = cv.getContext('2d'), W = cv.width, H = cv.height;
+    g.save();
+    if (this.mirror) { g.translate(W, 0); g.scale(-1, 1); }      // 스타벅스 방은 좌우가 뒤집혀 있어서 글자를 미리 뒤집음
+    // 코르크
+    g.fillStyle = '#c49a64'; g.fillRect(0, 0, W, H);
+    let s = 7;
+    const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? '120,80,40' : '230,200,150'},${rnd() * 0.35})`; g.fillRect(rnd() * W, rnd() * H, 2 + rnd() * 3, 2 + rnd() * 3); }
+    // 제목 띠
+    g.fillStyle = '#fffdf5'; g.fillRect(W / 2 - 190, 18, 380, 64);
+    g.fillStyle = '#3a2a1c'; g.font = '800 40px "Pretendard Variable", "Noto Sans KR", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('📌 공부각 게시판', W / 2, 51);
+    const COL = { yellow: '#fff2a8', pink: '#ffc9d6', mint: '#c8f0d8', blue: '#c9e2ff' };
+    const list = memos.slice(0, 9);
+    const cols = 3, cw = (W - 60) / cols, ch = (H - 110) / 3;
+    list.forEach((m, i) => {
+      const cx = 30 + (i % cols) * cw + cw / 2 + (rnd() - 0.5) * 20, cy = 100 + Math.floor(i / cols) * ch + ch / 2 + (rnd() - 0.5) * 14;
+      g.save(); g.translate(cx, cy); g.rotate((rnd() - 0.5) * 0.12);
+      const nw = cw * 0.86, nh = ch * 0.86;
+      g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(-nw / 2 + 6, -nh / 2 + 8, nw, nh);
+      g.fillStyle = COL[m.color] || COL.yellow; g.fillRect(-nw / 2, -nh / 2, nw, nh);
+      g.fillStyle = '#2b2b2b'; g.textAlign = 'left'; g.textBaseline = 'top';
+      g.font = '600 26px "Pretendard Variable", "Noto Sans KR", sans-serif';
+      // 글자 줄바꿈 (최대 4줄)
+      const lines = []; let line = '';
+      for (const c of [...m.text]) { if (g.measureText(line + c).width > nw - 30) { lines.push(line); line = c; if (lines.length === 4) break; } else line += c; }
+      if (lines.length < 4 && line) lines.push(line);
+      if (lines.length === 4 && [...m.text].length > lines.join('').length) lines[3] = lines[3].slice(0, -1) + '…';
+      lines.forEach((l, k) => g.fillText(l, -nw / 2 + 15, -nh / 2 + 18 + k * 32));
+      g.font = '500 20px "Pretendard Variable", sans-serif'; g.fillStyle = 'rgba(40,40,40,.6)';
+      g.fillText(`— ${m.author}`, -nw / 2 + 15, nh / 2 - 32);
+      // 압정
+      g.fillStyle = ['#e04848', '#3a7bd5', '#2f9e5b', '#f0a020'][i % 4]; g.beginPath(); g.arc(0, -nh / 2 + 6, 10, 0, 6.3); g.fill();
+      g.restore();
+    });
+    if (!list.length) { g.fillStyle = 'rgba(60,40,20,.7)'; g.font = '600 34px "Pretendard Variable", sans-serif'; g.textAlign = 'center'; g.fillText('첫 메모를 남겨 보세요 ✏️', W / 2, H / 2); }
+    g.restore();
+    B.tex.needsUpdate = true;
+  }
 
   /* ── 앉으면 공부 준비: 펼친 책 · 공책 · 펜 (+ 카페면 음료) ───────────── */
   addStudyProps(c) {
