@@ -209,7 +209,8 @@ function bubbleTex(text) {
 
 /* ── 매장 안 NPC 묶음 ─────────────────────────────── */
 export class CafeNPCs {
-  constructor(room, scene) {
+  // plan(npcs, seat, tableProp): 방마다 다른 손님 배치 (없으면 스타벅스 배치)
+  constructor(room, scene, plan = null) {
     this.room = room;
     this.scene = scene;
     this.list = [];
@@ -238,6 +239,8 @@ export class CafeNPCs {
       }
     };
 
+    this.seat = seat; this.tableProp = tableProp;
+    if (plan) { plan(this, seat, tableProp); return; }
     // 곰 바리스타 — 카운터 안쪽 통로 (x -4.4)
     // 카운터(1.03m)에 가려지지 않게 조금 크게 · 카운터 안 발판 위에
     this.add('bear', { x: -4.42, z: 5, y: 0.28, scale: 1.3, ry: Math.PI / 2, mode: 'barista', say: '주문하시겠어요? ☕' });

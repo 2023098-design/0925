@@ -1128,7 +1128,12 @@ async function renderCafePanel() {
     if (cafePanel.tab !== 'menu' || cafePanel.id !== id) return;
   }
   const m = cafePanel.menu[id];
-  if (!m) { box.innerHTML = '<p class="cafeNote">아직 메뉴 정보가 없어요</p>'; return; }
+  if (!m) {
+    // 메뉴가 없는 공간(스터디카페 등)은 리뷰 탭으로
+    if (!cafePanel.switched) { cafePanel.switched = true; cafePanel.tab = 'reviews'; renderCafePanel(); return; }
+    box.innerHTML = '<p class="cafeNote">이 공간은 아직 메뉴 정보가 없어요. 💬 리뷰 탭에서 이용 후기를 볼 수 있어요.</p>';
+    return;
+  }
   let n = 0;
   box.innerHTML = '<button type="button" class="menu3dBtn" data-menu3d="0">🎡 메뉴 3D로 보기 — 다이얼을 돌려 보세요</button>'
     + m.sections.map((sec) => `<h4>${esc(sec.name)}</h4>${sec.items.map((it) => `<div class="menuItem" data-menu3d="${n++}" title="3D로 보기"><b>${esc(it.name)}</b>${it.price == null ? '<span class="price ask">매장 확인</span>' : `<span class="price">${it.price.toLocaleString('ko-KR')}원</span>`}${it.desc ? `<p>${esc(it.desc)}</p>` : ''}</div>`).join('')}`).join('')
@@ -1169,11 +1174,11 @@ function onRoom(id, inside) {
   document.body.classList.toggle('inroom', inside);
   cafePanel.id = inside ? id : null;
   $('#cafePanel').hidden = !inside;
-  if (inside) { cafePanel.tab = cafePanel.tab || 'menu'; renderCafePanel(); openCafePanel(window.innerWidth > 900); }
+  if (inside) { cafePanel.tab = 'menu'; cafePanel.switched = false; renderCafePanel(); openCafePanel(window.innerWidth > 900); }
   if (inside) {
     openGuide(false);
     pop('☕', `${placeName(id)} 안으로`);
-    toast('☕ 매장에 들어왔어요 — 빈 의자 앞에서 F 로 앉기 · R 로 리뷰 · 메뉴 창 · 입구 문으로 걸어 나가면 밖으로');
+    toast(`${id === 2 ? '📚' : '☕'} ${placeName(id)}에 들어왔어요 — 빈 의자 앞에서 F 로 앉기 · R 로 리뷰 · 메뉴 창 · 입구 문으로 걸어 나가면 밖으로`);
   } else pop('🚪', '밖으로 나왔어요');
   // 걸어 나오면 페이드 없이 바뀌므로 짧게 깜빡
   const fade = $('#roomFade');

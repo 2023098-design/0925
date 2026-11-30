@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { makePerson, animPerson, OUTFITS } from './person.js';
 import { loadRealPeople, realReady, sitRealPerson } from './realperson.js';
 import { hasInterior, getInterior } from './interior.js';
+import './studyroom.js';        // 스터디위드미 라운지 실내 (registerRoom)
 
 const R = 560;
 const CELL = 1;
@@ -433,6 +434,7 @@ export class Walker {
     if (!this.canEnter(id)) return false;
     const room = getInterior(id, this.map);
     if (!room) return false;
+    room.onEnter?.(this);              // 예: 창밖 풍경 찍기 (바깥 빛 그대로일 때)
     this.outPos = this.pos.clone();
     this.outYaw = this.yaw;
     this.room = room;
@@ -441,7 +443,7 @@ export class Walker {
     this.auto = false;
     this.pos.copy(room.spawn);
     this.ground = 0; this.air = 0; this.vy = 0; this.speed = 0; this.lastDir = null;
-    this.yaw = this.camYaw = 0;           // 매장 안쪽(+z)을 바라봄
+    this.yaw = this.camYaw = room.spawnYaw ?? 0;   // 매장 안쪽(+z)을 바라봄
     this.camPitch = this.view === 'first' ? 0 : 0.12;
     this.snap = true;
     this.roadName = `${room.name} 안`;
@@ -456,6 +458,7 @@ export class Walker {
     const id = this.roomId;
     if (this.seat) this.standUp();
     room.hide();
+    room.onLeave?.(this);
     this.room = null;
     this.seatNear = null;
     this.roomId = null;
@@ -498,6 +501,7 @@ export class Walker {
   // 실내 조명 — 매 프레임 (테마가 바뀌는 중이어도 실내는 같은 전구색)
   roomLight() {
     const map = this.map;
+    if (this.room.light) { this.room.light(map, this); return; }
     map.hemi.color.set('#ffe2c2'); map.hemi.groundColor.set('#4a3a2e'); map.hemi.intensity = 0.75;
     map.sun.color.set('#ffdcb4'); map.sun.intensity = 1.1;
     map.sun.target.position.set(this.pos.x, 0, this.pos.z + 4);

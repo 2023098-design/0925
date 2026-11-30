@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { makePerson, animPerson, randomOutfit } from './person.js';
-import { STOREFRONTS, buildStorefront, spotFrame } from './storefront.js';
+import { STOREFRONTS, buildStorefront, frameFor } from './storefront.js';
 
 const PROPS_URL = './assets/map/props.glb';
 const STREET_URL = './data/street.json';
@@ -73,7 +73,7 @@ export class City {
     this.buildParked();
     this.buildExits();
     // 사진처럼 다시 만든 가게 외관 (js/storefront.js) — 그 건물의 차양 · 큰 안내판은 빼고
-    this.fronts = STOREFRONTS.map((id) => spotFrame(this.map, id)).filter(Boolean);
+    this.fronts = STOREFRONTS.map((id) => frameFor(this.map, id)).filter(Boolean);
     this.buildAwnings();
     this.buildSigns();
     this.storefronts = STOREFRONTS.map((id) => { try { return buildStorefront(this, id); } catch (e) { console.warn('가게 외관', id, e); return null; } }).filter(Boolean);

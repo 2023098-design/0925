@@ -241,19 +241,24 @@ function frameArtTex(seed) {
 
 /* ── 방 만들기 ─────────────────────────────────────── */
 export class Interior {
-  constructor(map) {
+  // o: 방마다 다른 값 (원점 · 크기 · 문 위치 · 좌우 뒤집기) — 다른 방은 이 클래스를 이어받아 build() 만 바꿈
+  constructor(map, o = {}) {
     this.map = map;
+    this.origin = (o.origin || ROOM_ORIGIN).clone();
+    this.W = o.W ?? W; this.D = o.D ?? D; this.H = o.H ?? H;
+    this.DOOR = o.DOOR ?? DOOR; this.doorX = o.doorX ?? 0;
+    this.mirror = o.mirror ?? true;
     this.group = new THREE.Group();
     this.group.name = 'interior';
-    this.group.position.copy(ROOM_ORIGIN);
-    this.group.scale.x = -1;   // 좌우 뒤집기 — 들어가서 보면 카운터가 왼쪽, 진열대가 오른쪽 (사진과 같게)
+    this.group.position.copy(this.origin);
+    if (this.mirror) this.group.scale.x = -1;   // 좌우 뒤집기 — 들어가서 보면 카운터가 왼쪽, 진열대가 오른쪽 (사진과 같게)
     this.group.visible = false;
     this.boxes = [];     // 부딪힘 상자 [x0,z0,x1,z1]
     this.circles = [];   // 부딪힘 원 [x,z,r]
     this.chairs = [];    // 의자 {x, z, ry(앞쪽 방향), taken}
     this.build();
     map.scene.add(this.group);
-    this.npcs = new CafeNPCs(this, map.scene);
+    this.npcs = new CafeNPCs(this, map.scene, this.npcPlan?.bind(this));
   }
   get name() { return '스타벅스 성신여대정문점'; }
 
@@ -579,11 +584,11 @@ export class Interior {
   }
 
   /* ── 부딪힘 ─────────────────────────────────────── */
-  local(x, z) { return [-(x - ROOM_ORIGIN.x), z - ROOM_ORIGIN.z]; }   // 방은 좌우가 뒤집혀 있음
+  local(x, z) { const lx = x - this.origin.x; return [this.mirror ? -lx : lx, z - this.origin.z]; }   // 스타벅스 방은 좌우가 뒤집혀 있음
   // 1 = 막힘 (벽 · 가구)
   cellAt(x, z) {
     const [lx, lz] = this.local(x, z);
-    if (lz < -0.4 && Math.abs(lx) < DOOR) return 0;   // 문 밖 (나가는 중)
+    if (lz < -0.4 && Math.abs(lx - this.doorX) < this.DOOR) return 0;   // 문 밖 (나가는 중)
     for (const b of this.boxes) if (lx > b[0] && lx < b[2] && lz > b[1] && lz < b[3]) return 1;
     for (const c of this.circles) if ((lx - c[0]) ** 2 + (lz - c[1]) ** 2 < c[2] * c[2]) return 1;
     if (this.npcs) for (const c of this.npcs.solids()) if ((lx - c[0]) ** 2 + (lz - c[1]) ** 2 < c[2] * c[2]) return 1;
@@ -605,24 +610,25 @@ export class Interior {
   seatWorld(c) {
     const back = 0.05;   // 엉덩이는 의자 가운데에서 등받이 쪽으로 조금
     const lx = c.x - Math.sin(c.ry) * back, lz = c.z - Math.cos(c.ry) * back;
-    return { x: ROOM_ORIGIN.x - lx, z: ROOM_ORIGIN.z + lz, yaw: -c.ry };
+    return this.mirror ? { x: this.origin.x - lx, z: this.origin.z + lz, yaw: -c.ry } : { x: this.origin.x + lx, z: this.origin.z + lz, yaw: c.ry };
   }
   update(dt, time, player) { this.npcs?.update(dt, time, player); }
   hide() { this.group.visible = false; this.npcs?.list.forEach((n) => { n.bubble.visible = false; }); }
   // 카메라는 벽에만 막힘 (테이블 위로는 지나가도 됨)
   wallAt(x, z) {
     const [lx, lz] = this.local(x, z);
-    if (lz < 0.2 && Math.abs(lx) < DOOR) return lz < -0.5;
-    return lx < -W + 0.15 || lx > W - 0.15 || lz < 0.2 || lz > D - 0.15;
+    if (lz < 0.2 && Math.abs(lx - this.doorX) < this.DOOR) return lz < -0.5;
+    return lx < -this.W + 0.15 || lx > this.W - 0.15 || lz < 0.2 || lz > this.D - 0.15;
   }
   // 문으로 나가는 중인지
-  leaving(x, z) { const [lx, lz] = this.local(x, z); return lz < 0.35 && Math.abs(lx) < DOOR; }
-  get spawn() { return new THREE.Vector3(ROOM_ORIGIN.x, 0, ROOM_ORIGIN.z + 1.7); }
-  get ceiling() { return H; }
+  leaving(x, z) { const [lx, lz] = this.local(x, z); return lz < 0.35 && Math.abs(lx - this.doorX) < this.DOOR; }
+  get spawn() { return new THREE.Vector3(this.origin.x + (this.mirror ? -this.doorX : this.doorX), 0, this.origin.z + 1.7); }
+  get ceiling() { return this.H; }
 }
 
-// 실내가 있는 공간 (place id → 만드는 함수)
+// 실내가 있는 공간 (place id → 만드는 함수) — 다른 파일의 방은 registerRoom 으로 등록 (js/studyroom.js)
 const ROOMS = { 7: (map) => new Interior(map) };
+export function registerRoom(id, make) { ROOMS[id] = make; }
 export function hasInterior(id) { return !!ROOMS[id]; }
 const cache = new Map();
 export function getInterior(id, map) {
