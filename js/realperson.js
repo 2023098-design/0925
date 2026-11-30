@@ -169,3 +169,51 @@ export function animRealPerson(p, amt, dt, spd, run = false) {
   u.body.rotation.x += (lean - u.body.rotation.x) * Math.min(1, dt * 8);
   u.mixer.update(dt);
 }
+
+/* ── 앉은 자세 ───────────────────────────────────────
+   걷기 동작의 '서 있는 자세' 위에 뼈를 직접 돌려 의자에 앉힘 (매 프레임, 믹서 다음에)
+   · 엉덩이를 의자 높이로 내리고 · 허벅지는 앞으로 · 종아리는 아래로 · 손은 테이블 위로
+   뼈 축 방향을 몰라도 되도록, 뼈 → 자식 뼈 방향을 원하는 세계 방향으로 맞추는 방식 */
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _dq = new THREE.Quaternion();
+function aim(bone, child, target) {
+  if (!bone || !child) return;
+  bone.updateWorldMatrix(true, false);
+  child.updateWorldMatrix(false, false);
+  bone.getWorldPosition(_a); child.getWorldPosition(_b);
+  const cur = _b.sub(_a).normalize();
+  _dq.setFromUnitVectors(cur, target);
+  bone.getWorldQuaternion(_q1);
+  bone.parent.getWorldQuaternion(_q2);
+  bone.quaternion.copy(_q2.invert().multiply(_dq.multiply(_q1)));
+  bone.updateMatrixWorld(true);
+}
+export function sitRealPerson(p, floorY, seatH = 0.47) {
+  const u = p.userData;
+  if (!u.real) { p.position.y = floorY - 0.42; return; }
+  if (!u.bones) {
+    const b = {};
+    for (const n of ['Hips', 'Spine', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand']) b[n] = u.body.getObjectByName(n);
+    u.bones = b;
+  }
+  const B = u.bones;
+  if (!B.Hips) return;
+  p.updateMatrixWorld(true);
+  // 엉덩이 높이를 의자 위로
+  B.Hips.getWorldPosition(_a);
+  p.position.y += floorY + seatH + 0.1 - _a.y;
+  p.updateMatrixWorld(true);
+  const yaw = p.rotation.y;
+  const f = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+  const side = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));   // 캐릭터의 왼쪽
+  const down = new THREE.Vector3(0, -1, 0);
+  for (const [s, up, lo, ft, toe] of [[1, B.LeftUpLeg, B.LeftLeg, B.LeftFoot, B.LeftToeBase], [-1, B.RightUpLeg, B.RightLeg, B.RightFoot, B.RightToeBase]]) {
+    aim(up, lo, f.clone().multiplyScalar(1).addScaledVector(down, 0.1).addScaledVector(side, s * 0.08).normalize());
+    aim(lo, ft, down.clone().addScaledVector(f, 0.12).normalize());
+    aim(ft, toe, f.clone().addScaledVector(down, 0.15).normalize());
+  }
+  // 팔: 위팔은 아래 · 살짝 앞, 아래팔은 테이블 쪽으로
+  for (const [s, arm, fore, hand] of [[1, B.LeftArm, B.LeftForeArm, B.LeftHand], [-1, B.RightArm, B.RightForeArm, B.RightHand]]) {
+    aim(arm, fore, down.clone().multiplyScalar(0.8).addScaledVector(f, 0.5).addScaledVector(side, s * 0.12).normalize());
+    aim(fore, hand, f.clone().addScaledVector(down, 0.12).addScaledVector(side, -s * 0.28).normalize());
+  }
+}

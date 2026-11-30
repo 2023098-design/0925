@@ -6,11 +6,12 @@
    · 나침반 · 미니맵(충돌 격자로 그림) · 지금 걷는 길 이름 · 가게 도감 · 공간 스탬프
    · 길 안내 (격자 A* → 발자국 점) + 자동 걷기 (N)
    · 실내 — 실내가 있는 가게 문 앞에 도착하면 자동으로 들어감 · 문으로 걸어 나오거나 I 로 밖으로 (js/interior.js)
+   · 의자에 앉기 (F) — 매장 안 빈 의자 가까이에서 · 움직이면 일어남
    입력은 키보드 · 마우스 · 브라우저 손 제스처 · TouchDesigner 가 같은 setInput/turn 을 씁니다.
    ──────────────────────────────────────────────────────────── */
 import * as THREE from 'three';
 import { makePerson, animPerson, OUTFITS } from './person.js';
-import { loadRealPeople, realReady } from './realperson.js';
+import { loadRealPeople, realReady, sitRealPerson } from './realperson.js';
 import { hasInterior, getInterior } from './interior.js';
 
 const R = 560;
@@ -61,6 +62,8 @@ export class Walker {
     this.found = new Set(LS.get('gbk_shops', []));
     this.outfitIndex = LS.get('gbk_outfit', 0) % OUTFITS.length;
     this.room = null;           // 지금 들어가 있는 실내 (js/interior.js)
+    this.seat = null;           // 앉아 있는 의자
+    this.seatNear = null;       // 가까운 빈 의자
     this.roomId = null;
   }
   // 지도 위 위치 — 실내에 있으면 들어간 가게 문 앞
@@ -445,8 +448,10 @@ export class Walker {
     const room = this.room;
     if (!room) return false;
     const id = this.roomId;
-    room.group.visible = false;
+    if (this.seat) this.standUp();
+    room.hide();
     this.room = null;
+    this.seatNear = null;
     this.roomId = null;
     this.pos.copy(this.outPos);
     this.ground = this.heightAt(this.pos.x, this.pos.z); this.air = 0; this.vy = 0; this.speed = 0; this.lastDir = null;
@@ -459,6 +464,31 @@ export class Walker {
     this.cb.onRoom?.(id, false);
     return true;
   }
+  // 의자에 앉기 · 일어나기
+  sitDown(c = this.seatNear) {
+    if (!this.room || !c || this.seat) return false;
+    this.preSit = this.pos.clone();
+    c.taken = 'player';
+    this.seat = c;
+    const w = this.room.seatWorld(c);
+    this.pos.set(w.x, 0, w.z);
+    this.yaw = this.camYaw = w.yaw;
+    this.camPitch = Math.max(this.camPitch, 0.2);
+    this.speed = 0; this.lastDir = null; this.auto = false;
+    this.seatNear = null;
+    this.cb.onSeat?.(true);
+    return true;
+  }
+  standUp() {
+    const c = this.seat;
+    if (!c) return false;
+    c.taken = null;
+    this.seat = null;
+    if (this.preSit) this.pos.copy(this.preSit);
+    this.cb.onSeat?.(false);
+    return true;
+  }
+  toggleSeat() { return this.seat ? this.standUp() : this.sitDown(); }
   // 실내 조명 — 매 프레임 (테마가 바뀌는 중이어도 실내는 같은 전구색)
   roomLight() {
     const map = this.map;
@@ -509,6 +539,9 @@ export class Walker {
     if (joyLive && Math.abs(this.joy.x) > 0.3) this.turn(-this.joy.x * dt * 1.6);
     let spd = this.input.run ? RUN : WALK;
     let mx = 0, mz = 0;
+    // 앉아 있을 때 움직이려 하면 일어남
+    if (this.seat && Math.hypot(ix, iz) > 0.2) this.standUp();
+    if (this.seat) { ix = 0; iz = 0; }
     if (this.auto && this.path.length && !this.room) {
       while (this.path.length > 1 && Math.hypot(this.path[0].x - this.pos.x, this.path[0].z - this.pos.z) < 2.2) this.path.shift();
       const wp = this.path[Math.min(2, this.path.length - 1)];
@@ -537,7 +570,7 @@ export class Walker {
       const [px, pz] = this.pushOut(this.pos.x, this.pos.z);
       if (!this.blocked(px, pz)) { this.pos.x = px; this.pos.z = pz; }
     } else this.lastDir = null;
-    if (this.view === 'first') this.yaw = this.camYaw;
+    if (this.view === 'first' && !this.seat) this.yaw = this.camYaw;
     if (this.room && this.room.leaving(this.pos.x, this.pos.z) && Math.cos(this.yaw) < -0.2) { this.leaveRoom(); }
 
     // 발밑 높이 · 점프 · 중력
@@ -557,6 +590,12 @@ export class Walker {
     const u = m.userData;
     const prevS = Math.sin(u.ph);
     animPerson(m, amt, dt, this.speed, run);
+    if (this.seat) sitRealPerson(m, this.ground);
+    u.shadow.visible = !this.seat;
+    if (this.room) {
+      this.room.update(dt, time, this.pos);
+      this.seatNear = this.seat ? null : this.room.seatNear(this.pos.x, this.pos.z);
+    }
     u.shadow.position.y = -this.air + 0.02;
     u.shadow.scale.setScalar(1 / (1 + this.air * 0.6));
     // 발소리 (한 걸음마다)
@@ -570,7 +609,8 @@ export class Walker {
     // 카메라
     const cam = map.camera;
     const bob = amt * (run ? 1.4 : 1);
-    const eye = new THREE.Vector3(this.pos.x, this.pos.y + 1.56, this.pos.z);
+    const sitDrop = this.seat ? 0.42 : 0;    // 앉으면 눈높이도 내려감
+    const eye = new THREE.Vector3(this.pos.x, this.pos.y + 1.56 - sitDrop, this.pos.z);
     const dir = new THREE.Vector3(Math.sin(this.camYaw) * Math.cos(this.camPitch), -Math.sin(this.camPitch), Math.cos(this.camYaw) * Math.cos(this.camPitch));
     const right = new THREE.Vector3(-Math.cos(this.camYaw), 0, Math.sin(this.camYaw));
     let camPos, lookAt, fov;
@@ -583,7 +623,7 @@ export class Walker {
       fov = run ? 76 : 70;
     } else {
       let dist = 5.2 + (run ? 0.7 : 0);
-      const head = new THREE.Vector3(this.pos.x, this.pos.y + 1.55, this.pos.z).add(right.clone().multiplyScalar(0.42));
+      const head = new THREE.Vector3(this.pos.x, this.pos.y + 1.55 - sitDrop, this.pos.z).add(right.clone().multiplyScalar(0.42));
       // 카메라가 건물 안에 들어가지 않게 당기기
       for (let d = 0.8; d <= dist; d += 0.25) {
         const x = head.x - dir.x * d, z = head.z - dir.z * d;

@@ -12,6 +12,7 @@
    ──────────────────────────────────────────────────────────── */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { CafeNPCs } from './cafenpc.js';
 
 export const ROOM_ORIGIN = new THREE.Vector3(3000, 0, 0);
 const W = 6;          // 반폭
@@ -249,8 +250,10 @@ export class Interior {
     this.group.visible = false;
     this.boxes = [];     // 부딪힘 상자 [x0,z0,x1,z1]
     this.circles = [];   // 부딪힘 원 [x,z,r]
+    this.chairs = [];    // 의자 {x, z, ry(앞쪽 방향), taken}
     this.build();
     map.scene.add(this.group);
+    this.npcs = new CafeNPCs(this, map.scene);
   }
   get name() { return '스타벅스 성신여대정문점'; }
 
@@ -383,8 +386,10 @@ export class Interior {
     const front = this.box(0.55, 1.0, cl, slat, cx0 + 0.9, 0.5, (cz0 + cz1) / 2);
     front.material = [slat, slat, topM, topM, slat, slat];
     slat.map.repeat.set(cl / 1.2, 1);
-    this.box(1.6, 0.06, cl + 0.1, topM, cx0 + 0.35, 1.03, (cz0 + cz1) / 2);
+    // 앞 카운터 상판 · 뒤 작업대 (사이 통로에 곰 바리스타)
+    this.box(0.72, 0.06, cl + 0.1, topM, cx0 + 0.9, 1.03, (cz0 + cz1) / 2);
     this.box(0.5, 0.92, cl, this.mat({ color: '#2b2420', roughness: 0.6 }), cx0 - 0.25, 0.46, (cz0 + cz1) / 2);
+    this.box(0.56, 0.04, cl, topM, cx0 - 0.25, 0.94, (cz0 + cz1) / 2);
     // 카운터 위 따뜻한 LED 줄 (사진에서 위쪽 테두리 빛)
     const led = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.025, cl), new THREE.MeshBasicMaterial({ color: '#ffc77a', toneMapped: false }));
     led.position.set(cx0 + 1.185, 0.985, (cz0 + cz1) / 2); G.add(led);
@@ -397,10 +402,10 @@ export class Interior {
     const whiteM = this.mat({ color: '#f4f2ee', roughness: 0.4 });
     const redCard = new THREE.MeshStandardMaterial({ color: '#c3202e', roughness: 0.5, emissive: '#5a0a10', emissiveIntensity: 0.6 });
     const greenCard = this.mat({ color: '#1f4d3b', roughness: 0.5 });
-    for (const z of [3.2, 5.4]) { this.box(0.55, 0.5, 0.75, steel, cx0 - 0.1, 1.31, z); this.box(0.3, 0.12, 0.5, darkM, cx0 + 0.25, 1.12, z); }
-    for (const z of [7.2, 8.0]) this.box(0.3, 0.55, 0.3, darkM, cx0 - 0.2, 1.33, z);
+    for (const z of [3.2, 5.4]) { this.box(0.45, 0.5, 0.75, steel, cx0 - 0.25, 1.21, z); this.box(0.12, 0.08, 0.5, darkM, cx0 + 0.03, 1.02, z); }
+    for (const z of [7.2, 8.0]) this.box(0.3, 0.55, 0.3, darkM, cx0 - 0.25, 1.235, z);
     const cupG = new THREE.CylinderGeometry(0.045, 0.035, 0.1, 10);
-    for (let i = 0; i < 14; i++) { const c = new THREE.Mesh(cupG, whiteM); c.position.set(cx0 - 0.35 + (i % 2) * 0.1, 1.6, 2.2 + i * 0.12); G.add(c); }
+    for (let i = 0; i < 14; i++) { const c = new THREE.Mesh(cupG, whiteM); c.position.set(cx0 - 0.4 + (i % 2) * 0.1, 1.01, 2.2 + i * 0.12); G.add(c); }
     // 사진 왼쪽 앞 흰 컵 디스펜서 (비스듬한 관)
     const tubeG = new THREE.CylinderGeometry(0.06, 0.06, 0.7, 14);
     for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(tubeG, whiteM); t.position.set(cx0 + 0.7, 1.35, 1.9 + i * 0.22); t.rotation.z = -0.9; t.castShadow = true; G.add(t); }
@@ -530,7 +535,9 @@ export class Interior {
     const walnut = this.mat({ color: '#2b1d15', roughness: 0.42 });
     const ch = new THREE.InstancedMesh(chairG, walnut, chairs.length);
     chairs.forEach(([x, z, ry], i) => {
-      E.set(0, ry + (rnd() - 0.5) * 0.25, 0); Q.setFromEuler(E);
+      const fry = ry + (rnd() - 0.5) * 0.25;
+      E.set(0, fry, 0); Q.setFromEuler(E);
+      this.chairs.push({ x, z, ry: fry, taken: null });
       M4.compose(V.set(x, 0, z), Q, S1); ch.setMatrixAt(i, M4);
       this.circles.push([x, z, 0.22]);
     });
@@ -579,8 +586,29 @@ export class Interior {
     if (lz < -0.4 && Math.abs(lx) < DOOR) return 0;   // 문 밖 (나가는 중)
     for (const b of this.boxes) if (lx > b[0] && lx < b[2] && lz > b[1] && lz < b[3]) return 1;
     for (const c of this.circles) if ((lx - c[0]) ** 2 + (lz - c[1]) ** 2 < c[2] * c[2]) return 1;
+    if (this.npcs) for (const c of this.npcs.solids()) if ((lx - c[0]) ** 2 + (lz - c[1]) ** 2 < c[2] * c[2]) return 1;
     return 0;
   }
+  /* ── 의자에 앉기 ─────────────────────────────────── */
+  // 지도 좌표 (x, z) 에서 maxD 안의 빈 의자
+  seatNear(x, z, maxD = 1.05) {
+    const [lx, lz] = this.local(x, z);
+    let best = null, bd = maxD;
+    for (const c of this.chairs) {
+      if (c.taken) continue;
+      const d = Math.hypot(c.x - lx, c.z - lz);
+      if (d < bd) { bd = d; best = c; }
+    }
+    return best;
+  }
+  // 의자 → 지도 좌표 · 바라보는 방향(yaw). 방이 좌우로 뒤집혀 있어 x 와 방향을 뒤집음
+  seatWorld(c) {
+    const back = 0.05;   // 엉덩이는 의자 가운데에서 등받이 쪽으로 조금
+    const lx = c.x - Math.sin(c.ry) * back, lz = c.z - Math.cos(c.ry) * back;
+    return { x: ROOM_ORIGIN.x - lx, z: ROOM_ORIGIN.z + lz, yaw: -c.ry };
+  }
+  update(dt, time, player) { this.npcs?.update(dt, time, player); }
+  hide() { this.group.visible = false; this.npcs?.list.forEach((n) => { n.bubble.visible = false; }); }
   // 카메라는 벽에만 막힘 (테이블 위로는 지나가도 됨)
   wallAt(x, z) {
     const [lx, lz] = this.local(x, z);

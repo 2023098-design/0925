@@ -409,6 +409,7 @@ function submitReview(form) {
   renderSheet(); render(); renderStats();
   if (map) map.updateData(state.places, state.geo, statsMap);
   toast('리뷰가 등록됐어요 ✨');
+  if (cafePanel.id) renderCafePanel();   // 매장 안 리뷰 창도 새로
 }
 
 /* ── 로그인 ─────────────────────────────────────────────── */
@@ -847,6 +848,9 @@ function onKey(e) {
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key;
   if (k === 'm' || k === 'M') { setMode(state.mode === 'web' ? 'map' : 'web'); return; }
+  // 매장 안에서는 F = 의자에 앉기 · 일어나기, R = 리뷰 · 메뉴 창
+  if ((k === 'f' || k === 'F') && map?.walking && map.walker.room) { map.walker.toggleSeat(); return; }
+  if ((k === 'r' || k === 'R') && map?.walking && map.walker.room) { openCafePanel(); return; }
   if (k === 'f' || k === 'F') { setFilter(state.filter + (e.shiftKey ? -1 : 1), { dir: e.shiftKey ? -1 : 1, source: 'key' }); return; }
   if (k === 'c' || k === 'C') { toggleCamera(); return; }
   if (k === '?') { $('#helpDlg').showModal(); return; }
@@ -939,7 +943,7 @@ async function toggleWalk(on, opts = {}) {
     if (!m) return;
     toast('🚶 캐릭터를 불러오는 중…');
     avatarOf = (await import('./walker.js')).avatarURL;
-    const w = await m.ensureWalker({ onFrame: walkFrame, onArrive, onStamp, onShop, onRoom, onAutoRoom: (id) => toggleRoom(id), onStep: (run, surf) => sound.step(run, surf) });
+    const w = await m.ensureWalker({ onFrame: walkFrame, onArrive, onStamp, onShop, onRoom, onSeat: (on) => pop('🪑', on ? '앉았어요' : '일어났어요'), onAutoRoom: (id) => toggleRoom(id), onStep: (run, surf) => sound.step(run, surf) });
     const at = opts.at ? m.pins.get(opts.at)?.anchor : null;
     w.enter({ at: at ? w.freeNear(at.x + 25, at.z + 25, 90) : null, target: opts.target });
     if (!opts.keepSheet) closeSheet();
@@ -958,6 +962,7 @@ async function toggleWalk(on, opts = {}) {
     map.walker.exit();
     held.clear();
     document.body.classList.remove('inroom');
+    $('#cafePanel').hidden = true;
     if (document.body.classList.contains('photo')) togglePhoto(false);
     document.body.classList.remove('walking');
     $('#walkUi').hidden = true;
@@ -1059,7 +1064,8 @@ function walkFrame(w) {
     const arrow = `<span class="arrow" style="transform:rotate(${-br.rel}rad)">⬆</span>`;
     const name = esc(placeName(id));
     let html;
-    if (w.room) html = `☕ <b>${esc(placeName(w.roomId))}</b> 매장 안 · 문으로 걸어 나가면 밖으로 <button data-room>🚪 나가기 <kbd>I</kbd></button>`;
+    if (w.room && w.seat) html = `🪑 <b>${esc(placeName(w.roomId))}</b> 자리에 앉았어요 · 움직이면 일어나요 <button data-seat>일어나기 <kbd>F</kbd></button>`;
+    else if (w.room) html = `☕ <b>${esc(placeName(w.roomId))}</b> 매장 안 ${w.seatNear ? '<button data-seat>🪑 앉기 <kbd>F</kbd></button>' : '· 빈 의자 가까이 가면 앉을 수 있어요'} <button data-room>🚪 나가기 <kbd>I</kbd></button>`;
     else if (w.arrived) html = `🎉 <b>${esc(placeName(w.arrived))}</b> 도착! ${w.canEnter() ? '<button data-room>☕ 안으로 들어가기 <kbd>I</kbd></button>' : ''}<button data-open="${w.arrived}">상세 보기 ⏎</button>`;
     else if (w.target) html = `🧭 목적지 <b>${name}</b> ${arrow} ${Math.round(br.dist)}m · 걸어서 약 ${Math.max(1, Math.round(br.dist / 1.3 / 60))}분${w.auto ? ' · 자동 걷기 중' : ''}`;
     else html = `📍 가장 가까운 곳 <b>${name}</b> ${arrow} ${Math.round(br.dist)}m`;
@@ -1092,6 +1098,40 @@ function walkFrame(w) {
     sendTD({ type: 'walkstate', on: true, view: w.view, road: w.roadName, nearest: placeName(w.nearest?.id), dist: Math.round(w.nearest?.dist || 0), target: placeName(w.target), arrived: placeName(w.arrived) });
   }
 }
+// 매장 안 왼쪽 리뷰 · 메뉴 창
+const cafePanel = { id: null, tab: 'menu', menu: null };
+function openCafePanel(on) {
+  const body = $('#cafeBody');
+  on = on ?? body.hidden;
+  body.hidden = !on;
+  $('#cafeTab').setAttribute('aria-expanded', String(on));
+}
+async function renderCafePanel() {
+  const id = cafePanel.id;
+  const place = state.places.find((p) => p.id === id);
+  if (!place) return;
+  $('#cafeName').textContent = place.name;
+  const s = statsOf(place);
+  $('#cafeRating').innerHTML = s.avg === null ? '아직 리뷰가 없어요' : `<span class="stars">★</span> ${s.avg.toFixed(1)} · 리뷰 ${s.count}개`;
+  $$('#cafePanel [data-ctab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.ctab === cafePanel.tab)));
+  const box = $('#cafeScroll');
+  if (cafePanel.tab === 'reviews') {
+    const reviews = state.reviews.filter((r) => r.placeId === id).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id);
+    box.innerHTML = `${reviews.length ? reviews.map(reviewHTML).join('') : '<p class="cafeNote">아직 리뷰가 없어요</p>'}
+      <button type="button" class="writeBtn" data-open="${id}">✍️ 리뷰 쓰기 · 상세 보기</button>
+      <p class="cafeNote">기본 리뷰는 서비스 시연용 예시 리뷰예요.</p>`;
+    return;
+  }
+  if (!cafePanel.menu) {
+    box.innerHTML = '<p class="cafeNote">메뉴 불러오는 중…</p>';
+    try { cafePanel.menu = await fetch('./data/menu.json', { cache: 'no-cache' }).then((r) => r.json()); } catch { cafePanel.menu = {}; }
+    if (cafePanel.tab !== 'menu' || cafePanel.id !== id) return;
+  }
+  const m = cafePanel.menu[id];
+  if (!m) { box.innerHTML = '<p class="cafeNote">아직 메뉴 정보가 없어요</p>'; return; }
+  box.innerHTML = m.sections.map((sec) => `<h4>${esc(sec.name)}</h4>${sec.items.map((it) => `<div class="menuItem"><b>${esc(it.name)}</b>${it.price == null ? '<span class="price ask">매장 확인</span>' : `<span class="price">${it.price.toLocaleString('ko-KR')}원</span>`}${it.desc ? `<p>${esc(it.desc)}</p>` : ''}</div>`).join('')}`).join('')
+    + `<p class="cafeNote">${esc(m.note || '')}</p>`;
+}
 // 실내 들어가기 · 나오기 (가게 문 앞에서 I) — 잠깐 어두워졌다가 밝아짐
 function toggleRoom(id) {
   const w = map?.walker;
@@ -1113,10 +1153,13 @@ function toggleRoom(id) {
 }
 function onRoom(id, inside) {
   document.body.classList.toggle('inroom', inside);
+  cafePanel.id = inside ? id : null;
+  $('#cafePanel').hidden = !inside;
+  if (inside) { cafePanel.tab = cafePanel.tab || 'menu'; renderCafePanel(); openCafePanel(window.innerWidth > 900); }
   if (inside) {
     openGuide(false);
     pop('☕', `${placeName(id)} 안으로`);
-    toast('☕ 매장에 들어왔어요 — 걸어서 둘러보고, 입구 문으로 걸어 나가거나 I 를 누르면 밖으로 나가요');
+    toast('☕ 매장에 들어왔어요 — 빈 의자 앞에서 F 로 앉기 · R 로 리뷰 · 메뉴 창 · 입구 문으로 걸어 나가면 밖으로');
   } else pop('🚪', '밖으로 나왔어요');
   // 걸어 나오면 페이드 없이 바뀌므로 짧게 깜빡
   const fade = $('#roomFade');
@@ -1249,6 +1292,11 @@ function bind() {
     const card = t.closest('.card');
     if (card) { openPlace(+card.dataset.id); return; }
     if (t.closest('[data-room]')) { toggleRoom(); return; }
+    if (t.closest('[data-seat]')) { map?.walker?.toggleSeat(); return; }
+    const ctab = t.closest('[data-ctab]');
+    if (ctab) { cafePanel.tab = ctab.dataset.ctab; renderCafePanel(); return; }
+    if (t.closest('#cafeTab')) { openCafePanel(true); return; }
+    if (t.closest('#cafeClose')) { openCafePanel(false); return; }
     const open = t.closest('[data-open]');
     if (open) { if (open.closest('#profilePanel')) setPanel(false); openPlace(+open.dataset.open); return; }
     const go = t.closest('[data-go]');
