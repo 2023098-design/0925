@@ -961,7 +961,7 @@ async function toggleWalk(on, opts = {}) {
     syncWalkButtons();
     syncWalkStats();
     $('#walkAvatar').src = avatarOf(w.outfit);
-    toast(opts.target ? `🧭 ${placeName(opts.target)} 까지 길을 안내할게요 — N 으로 자동 걷기` : '🚶 WASD 걷기 · Shift 달리기 · V 시점 · Tab 목적지 · O 옷 바꾸기');
+    toast(opts.target ? `🧭 ${placeName(opts.target)} 까지 길을 안내할게요 — N 으로 자동 걷기` : '🚶 ↑↓ 걷기 · ←→ 방향 · Shift 달리기 · V 시점 · Tab 목적지 · O 스킨 바꾸기');
     sendTD({ type: 'walkstate', on: true, view: w.view });
   } else if (map?.walking) {
     map.walker.exit();
@@ -1341,7 +1341,7 @@ function changeOutfit() {
   if (!map?.walking) return;
   const o = map.walker.setOutfit();
   $('#walkAvatar').src = avatarOf(o);
-  pop('👕', `옷차림 · ${o.n}`);
+  pop('👕', `스킨 · ${o.n}`);
 }
 // 사진 모드 — 화면의 버튼 · 안내를 모두 숨기고 풍경만
 function togglePhoto(on) {

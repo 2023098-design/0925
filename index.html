@@ -127,7 +127,7 @@ if (document.documentElement.classList.contains('embed-mode')) {
       <div><kbd>Tab</kbd> 다음 공간 · <kbd>Enter</kbd> 상세 · <kbd>Space</kbd> 투어</div>
       <div><kbd>F</kbd> 테마 바꾸기 · <kbd>U</kbd> 위에서 보기 · <kbd>R</kbd> 처음 시점</div>
       <div><kbd>G</kbd> 🚶 캐릭터로 거리 걷기 (1인칭 · 3인칭)</div>
-      <div class="sub">걷기 모드: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동 · <kbd>Shift</kbd> 달리기 · <kbd>Space</kbd> 점프 · <kbd>V</kbd> 시점 · <kbd>N</kbd> 자동 걷기 · 스타벅스 성신여대정문점은 문 앞에 가면 자동으로 들어가요 · <kbd>I</kbd> 나가기 · 매장 안: <kbd>F</kbd> 의자에 앉아 공부하기 (공부 시간 표시) · <kbd>B</kbd> 음악 끄기 · <kbd>R</kbd> 메뉴 · 게시판 창 · <kbd>P</kbd> 게시판 (게시판 앞에서)</div>
+      <div class="sub">걷기 모드: <kbd>↑</kbd><kbd>↓</kbd> 앞뒤 이동 · <kbd>←</kbd><kbd>→</kbd> 방향 바꾸기 · <kbd>Shift</kbd> 달리기 · <kbd>Space</kbd> 점프 · <kbd>V</kbd> 시점 · <kbd>N</kbd> 자동 걷기 · 스타벅스 성신여대정문점은 문 앞에 가면 자동으로 들어가요 · <kbd>I</kbd> 나가기 · 매장 안: <kbd>F</kbd> 의자에 앉아 공부하기 (공부 시간 표시) · <kbd>B</kbd> 음악 끄기 · <kbd>R</kbd> 메뉴 · 게시판 창 · <kbd>P</kbd> 게시판 (게시판 앞에서)</div>
       <div><kbd>C</kbd> ✋ 손 제스처 · 손바닥을 좌우로 휙 → 테마 변경</div>
       <div><kbd>M</kbd> 웹 ↔ 3D 맵 · <kbd>Esc</kbd> 닫기</div>
     </div>
@@ -149,7 +149,7 @@ if (document.documentElement.classList.contains('embed-mode')) {
         <button id="btnView" title="1인칭(내 눈)으로 보기 (V)">👁<span class="lb">1인칭으로</span><kbd>V</kbd></button>
         <button id="btnTarget" title="다음 목적지 (Tab)">🧭<span class="lb">목적지</span><kbd>Tab</kbd></button>
         <button id="btnAuto" aria-pressed="false" title="목적지까지 자동 걷기 (N)">🚶‍♀️<span class="lb">자동 걷기</span><kbd>N</kbd></button>
-        <button id="btnOutfit" title="옷차림 바꾸기 (O)">👕<span class="lb">옷</span><kbd>O</kbd></button>
+        <button id="btnOutfit" title="스킨 바꾸기 (O)">👕<span class="lb">스킨</span><kbd>O</kbd></button>
         <button id="btnPhoto" title="사진 모드 (K)">📷<span class="lb">사진</span><kbd>K</kbd></button>
         <button id="btnSound" aria-pressed="false" title="거리 소리 (B)">🔈<span class="lb">소리</span><kbd>B</kbd></button>
         <button id="btnWalkExit" title="걷기 끝내기 (G)">✕<span class="lb">끝내기</span><kbd>G</kbd></button>
@@ -164,7 +164,7 @@ if (document.documentElement.classList.contains('embed-mode')) {
           <div class="cafeScroll" id="cafeScroll"></div>
         </div>
       </aside>
-      <div class="walk-hints"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동 · <kbd>←</kbd><kbd>→</kbd> 회전 · <kbd>Shift</kbd> 달리기 · <kbd>Space</kbd> 점프 · 드래그로 둘러보기 · ☝️ 가리키기 = 조이스틱</div>
+      <div class="walk-hints"><kbd>↑</kbd><kbd>↓</kbd> 앞뒤 이동 · <kbd>←</kbd><kbd>→</kbd> 방향 바꾸기 · <kbd>Shift</kbd> 달리기 · <kbd>Space</kbd> 점프 · 드래그로 둘러보기 · ☝️ 가리키기 = 조이스틱</div>
     </div>
     <div class="map-tools">
       <button id="btnWalk" aria-pressed="false" title="캐릭터로 걷기 (G)">🚶</button>
@@ -251,12 +251,12 @@ if (document.documentElement.classList.contains('embed-mode')) {
         </ul>
         <h4 style="margin-top:14px">🚶 걷기 모드 (<kbd>G</kbd>)</h4>
         <ul>
-          <li><span>이동 · 달리기</span><span><kbd>WASD</kbd> · <kbd>Shift</kbd></span></li>
+          <li><span>이동 · 달리기</span><span><kbd>↑</kbd><kbd>↓</kbd> · <kbd>Shift</kbd></span></li>
           <li><span>회전 · 점프</span><span><kbd>←</kbd><kbd>→</kbd> · <kbd>Space</kbd></span></li>
           <li><span>1인칭 ↔ 3인칭</span><span><kbd>V</kbd> / 👍 1초</span></li>
           <li><span>목적지 · 자동 걷기</span><span><kbd>Tab</kbd> · <kbd>N</kbd></span></li>
           <li><span>손 조이스틱</span><span>☝️ 가리킨 채 위·아래·좌·우</span></li>
-          <li><span>옷 · 사진 · 소리</span><span><kbd>O</kbd> · <kbd>K</kbd> · <kbd>B</kbd></span></li>
+          <li><span>스킨 · 사진 · 소리</span><span><kbd>O</kbd> · <kbd>K</kbd> · <kbd>B</kbd></span></li>
           <li><span>시간대 (리얼 스트리트)</span><span><kbd>L</kbd></span></li>
         </ul>
         <h4 style="margin-top:14px">손 제스처</h4>
@@ -272,6 +272,6 @@ if (document.documentElement.classList.contains('embed-mode')) {
   </form>
 </dialog>
 
-<script type="module" src="js/app.js?v=board-only-20261201"></script>
+<script type="module" src="js/app.js?v=keys-skin-20261201"></script>
 </body>
 </html>
