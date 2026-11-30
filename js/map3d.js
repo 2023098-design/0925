@@ -165,7 +165,16 @@ const SURF_MAIN = `
     vec3 litC = mix(uLitCol, uLitCol * vec3(.8, .95, 1.35), step(.72, h21(cell + 7.)));
     vec3 glass = lin(vec3(.15, .19, .24)) * (.75 + .5 * h21(cell + 3.));
     glass = mix(glass, lin(vec3(.66, .63, .57)), step(.8, h21(cell + 11.)) * .55);
+    // 창틀 (밝은 알루미늄) · 창턱 · 유리에 비친 하늘 그라데이션 — 사진 같은 창문
+    float wxo = smoothstep((ww + .14) * .5 + fwU, (ww + .14) * .5 - fwU, abs(fract(bu) - .5));
+    float wyo = band(ffy, .26, .86, fwY);
+    float frameM = clamp(wxo * wyo - wx * wy, 0., 1.) * (1. - blur) * (upper + gf * (1. - shop) * (1. - pilo) * step(.8, y));
+    float sill = wxo * band(ffy, .24, .28, fwY) * (1. - blur) * upper;
+    glass *= mix(1.25, .75, smoothstep(.3, .82, ffy));
+    glass += lin(vec3(.55, .62, .7)) * .18 * smoothstep(.55, .82, ffy) * step(.5, h21(cell + 17.));
     vec3 c = mix(fac, glass, wm * uWin);
+    c = mix(c, lin(vec3(.78, .79, .8)), frameM * uWin * uTexOn);
+    c = mix(c, lin(vec3(.72, .71, .69)), sill * uWin * uTexOn);
     gloss = wm * uWin;
     glow += litC * wm * uWin * lit * uNight * (.55 + .45 * h21(cell + 5.));
     // 1층 상가 유리 · 필로티 주차장
@@ -267,7 +276,7 @@ export class Map3D {
     this.lastInput = performance.now();
     this.touring = false;
     this.night = 0;
-    this.timeKey = 'live';
+    this.timeKey = 'noon';
     this.uniforms = {
       uThermal: { value: 0 }, uClay: { value: 0 }, uTime: { value: 0 },
       uFlat: { value: 0 }, uWin: { value: 1 }, uNight: { value: 0 }, uEnv: { value: 0 },
@@ -729,6 +738,8 @@ export class Map3D {
     this.filter = index;
     const f = FILTERS[index].scene;
     const real = f.sky === 'real';
+    // 테마마다 정해진 시간대 (항상 그 시간의 실제 해 위치)
+    if (f.time) { this.timeKey = f.time; this.skySys.preset = f.time; this.skySys.update?.(true); }
     this.skySys.setActive(real);
     this.scene.background = real ? null : this.skyTex;
     this.scene.environmentIntensity = 0.55;
@@ -811,6 +822,16 @@ export class Map3D {
     t.lit = C(f.key === 'neon' ? '#ff5ccf' : '#ffc987');
     t.lamps = f.key === 'neon' ? 1 : f.key === 'golden' ? 0.35 : 0;
     if (real) this.realLight(t);
+    // 테마 색감 (파스텔 · 네온 · 골든아워)
+    const p = f.post;
+    if (p) {
+      if (p.tint) t.tint = new THREE.Vector3(...p.tint);
+      if (p.exposure) t.exposure *= p.exposure;
+      if (p.bloom !== undefined) t.bloom = Math.max(t.bloom, p.bloom);
+      if (p.vig !== undefined) t.vig = p.vig;
+      if (p.lit) t.lit = C(p.lit);
+      if (p.edge !== undefined) t.edge = p.edge;
+    }
     return t;
   }
 

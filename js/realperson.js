@@ -103,7 +103,17 @@ export function animRealPerson(p, amt, dt, spd, run = false) {
     u.action.time += (0 - u.action.time) * Math.min(1, dt * 10);
   } else {
     // 걷는 속도에 맞춰 재생 (클립은 약 1.3m/s 기준)
-    u.action.timeScale = Math.max(0.4, (spd / 1.3) * (run ? 1.25 : 1)) * amt;
+    u.action.timeScale = Math.max(0.4, (spd / 1.3) * (run ? 1.45 : 1)) * amt;
+  }
+  // 빠르게 갈 때(Shift)는 몸을 앞으로 기울여 뛰는 느낌 — 진짜 달리기 동작 파일이 있으면 그것으로 바뀜
+  const lean = run && amt > 0.3 ? 0.16 : 0;
+  u.body.rotation.x += (lean - u.body.rotation.x) * Math.min(1, dt * 8);
+  if (u.runAction) {
+    const w = run && amt > 0.3 ? 1 : 0;
+    u.runW = (u.runW ?? 0) + (w - (u.runW ?? 0)) * Math.min(1, dt * 6);
+    u.runAction.setEffectiveWeight(u.runW);
+    u.action.setEffectiveWeight(1 - u.runW);
+    u.body.rotation.x = 0;
   }
   u.mixer.update(dt);
 }

@@ -58,6 +58,17 @@ export class SkySystem {
       // 서울 시각 기준으로 맞춤
       const offset = 9 * 60 + d.getTimezoneOffset();
       d.setHours(Math.floor(p.h), Math.round((p.h % 1) * 60) - offset, 0, 0);
+      // 아침 · 노을은 계절마다 해 뜨고 지는 시각이 달라서, 오늘의 해 높이로 시각을 찾음
+      //   아침: 해가 18° 까지 올라온 때 · 노을: 해가 7° 로 내려온 때
+      const target = preset === 'morning' ? 18 : preset === 'sunset' ? 7 : null;
+      if (target !== null) {
+        const t0 = new Date(d); t0.setHours(preset === 'morning' ? 5 : 12, -offset, 0, 0);
+        for (let m = 0; m < 10 * 60; m += 5) {
+          const t = new Date(t0.getTime() + m * 60000);
+          const a = sunPosition(t).alt;
+          if (preset === 'morning' ? a >= target : a <= target) return t;
+        }
+      }
     }
     return d;
   }

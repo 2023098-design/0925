@@ -57,9 +57,26 @@ export const FILTERS = [
   },
 ];
 
+// 모든 테마를 사실적으로: 실제 하늘 · 해 위치 · 사진 텍스처(리얼 스트리트와 같은 재질)를 쓰고
+// 테마마다 시간대와 색감만 다르게 합니다.
+//   리얼 스트리트 → 한낮 · 파스텔 데이 → 맑은 아침 · 미드나잇 네온 → 밤 거리 · 골든아워 → 해 질 녘
+const REAL_SCENE = FILTERS[0].scene;
+const LOOKS = {
+  real: { time: 'noon' },
+  pastel: { time: 'morning', post: { tint: [1.03, 0.99, 1.05], exposure: 1.08, bloom: 0.12, vig: 0.16 } },
+  neon: { time: 'night', post: { tint: [0.98, 0.96, 1.08], bloom: 0.75, vig: 0.4, lit: '#ffb3e6', edge: 0.18 }, edges: 0.18, edgeColor: '#22e6ff' },
+  golden: { time: 'sunset', post: { tint: [1.05, 0.99, 0.93], bloom: 0.3, vig: 0.3 } },
+};
+for (const f of FILTERS) {
+  const look = LOOKS[f.key] || {};
+  if (f.key !== 'real') f.scene = { ...REAL_SCENE, edges: look.edges ?? 0, edgeColor: look.edgeColor ?? REAL_SCENE.edgeColor };
+  f.scene.time = look.time;
+  f.scene.post = look.post || null;
+}
+
 // 새 역할(인도 · 연석 · 옥상 설비 · 횡단보도)과 파사드 값의 기본값 채우기
 const EXTRA = {
-  pastel: { flat: 0.6, win: 0.8 }, neon: { flat: 1, win: 1, nightWin: 1, cross: '#22e6ff' }, golden: { flat: 0.4, win: 0.9 },
+  // 모든 테마가 사진 재질(flat 0)을 씀 — 색감은 LOOKS 의 시간대 · 후처리로
 };
 for (const f of FILTERS) {
   const s = f.scene;

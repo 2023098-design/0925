@@ -1132,10 +1132,8 @@ async function savePhoto() {
   f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
 }
 // 시간대 (리얼 스트리트)
-// 시간대는 나누지 않고 항상 ‘지금’(실제 해 위치)으로 둡니다
-function setTime() {
-  if (map && map.timeKey !== 'live') map.setTime('live');
-}
+// 시간대는 테마가 정합니다 (리얼 스트리트 = 한낮 · 파스텔 = 아침 · 네온 = 밤 · 골든아워 = 노을)
+function setTime() {}
 function syncTimeDock() { setTime(); }
 const sound = new StreetSound();
 function toggleSound() {
