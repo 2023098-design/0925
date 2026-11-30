@@ -157,7 +157,7 @@ if (document.documentElement.classList.contains('embed-mode')) {
       <div class="roomFade" id="roomFade" aria-hidden="true"></div>
       <div class="studyTimer" id="studyTimer" hidden aria-live="polite"><span class="dot"></span><div><b id="studyTimerMain">공부한 지 0초</b><small id="studyTimerSub"></small></div></div>
       <aside class="cafePanel" id="cafePanel" hidden aria-label="매장 메뉴 · 게시판">
-        <button type="button" class="cafeTab" id="cafeTab" aria-expanded="false" aria-controls="cafeBody"><span id="cafeTabLabel">📋 게시판</span> <kbd>R</kbd></button>
+        <button type="button" class="cafeTab" id="cafeTab" hidden aria-expanded="false" aria-controls="cafeBody"><span id="cafeTabLabel">📋 게시판</span> <kbd>R</kbd></button>
         <div class="cafeBody" id="cafeBody" hidden>
           <header><b id="cafeName"></b><button type="button" class="cafeClose" id="cafeClose" aria-label="접기">‹</button></header>
           <nav class="cafeTabs" role="tablist"><button type="button" role="tab" data-ctab="menu" id="cafeMenuTab" aria-selected="true">☕ 메뉴</button><button type="button" role="tab" data-ctab="board" aria-selected="false">📌 게시판</button></nav>
@@ -272,6 +272,6 @@ if (document.documentElement.classList.contains('embed-mode')) {
   </form>
 </dialog>
 
-<script type="module" src="js/app.js?v=no-stats-20261201"></script>
+<script type="module" src="js/app.js?v=board-only-20261201"></script>
 </body>
 </html>

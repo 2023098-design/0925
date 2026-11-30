@@ -855,7 +855,7 @@ function onKey(e) {
   // 매장 안에서는 F = 의자에 앉기 · 일어나기, R = 메뉴 · 게시판 창
   if ((k === 'f' || k === 'F') && map?.walking && map.walker.room) { map.walker.toggleSeat(); return; }
   if ((k === 'r' || k === 'R') && map?.walking && map.walker.room) { openCafePanel(); return; }
-  if ((k === 'p' || k === 'P') && map?.walking && map.walker.room) { openBoard(); return; }
+  if ((k === 'p' || k === 'P') && map?.walking && map.walker.room && map.walker.boardNear) { openBoard(); return; }   // 게시판 앞에서만
   if (k === 'f' || k === 'F') { setFilter(state.filter + (e.shiftKey ? -1 : 1), { dir: e.shiftKey ? -1 : 1, source: 'key' }); return; }
   if (k === 'c' || k === 'C') { toggleCamera(); return; }
   if (k === '?') { $('#helpDlg').showModal(); return; }
@@ -1079,6 +1079,8 @@ function walkFrame(w) {
     if (panel.dataset.html !== html) { panel.innerHTML = html; panel.dataset.html = html; }
     panel.classList.toggle('arrived', !!w.arrived);
   }
+  // 게시판 창은 게시판 앞에 있을 때만 — 멀어지면 닫음
+  if (w.room && cafePanel.tab === 'board' && !w.boardNear && !$('#cafeBody').hidden) openCafePanel(false);
   updateStudyTimer();
   const mm = $('#minimap');
   w.drawMinimap(mm.getContext('2d'), mm.width);
@@ -1283,7 +1285,7 @@ function onRoom(id, inside) {
     $('#cafeMenuTab').hidden = !isCafe;
     $('#cafeTabLabel').textContent = isCafe ? '📋 메뉴 · 게시판' : '📋 게시판';
     cafePanel.tab = isCafe ? 'menu' : 'board'; cafePanel.switched = false;
-    renderCafePanel(); openCafePanel(window.innerWidth > 900);
+    renderCafePanel(); openCafePanel(false);   // 들어갈 때 흰 창은 띄우지 않음 (게시판 앞에서 열기 · R 로 메뉴)
     loadMemos().then(syncBoard3D);
   })();
   if (inside) {
