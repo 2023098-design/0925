@@ -5,11 +5,13 @@
    · 건물 · 하천 충돌 (1m 격자) + 가로등 · 전봇대 · 가로수 · 주차된 차 충돌 (js/city.js)
    · 나침반 · 미니맵(충돌 격자로 그림) · 지금 걷는 길 이름 · 가게 도감 · 공간 스탬프
    · 길 안내 (격자 A* → 발자국 점) + 자동 걷기 (N)
+   · 실내 (I) — 실내가 있는 가게 문 앞에서 들어가기 · 문으로 걸어 나오면 밖으로 (js/interior.js)
    입력은 키보드 · 마우스 · 브라우저 손 제스처 · TouchDesigner 가 같은 setInput/turn 을 씁니다.
    ──────────────────────────────────────────────────────────── */
 import * as THREE from 'three';
 import { makePerson, animPerson, OUTFITS } from './person.js';
 import { loadRealPeople, realReady } from './realperson.js';
+import { hasInterior, getInterior } from './interior.js';
 
 const R = 560;
 const CELL = 1;
@@ -58,7 +60,11 @@ export class Walker {
     this.stamps = new Set(LS.get('gbk_stamps', []));
     this.found = new Set(LS.get('gbk_shops', []));
     this.outfitIndex = LS.get('gbk_outfit', 0) % OUTFITS.length;
+    this.room = null;           // 지금 들어가 있는 실내 (js/interior.js)
+    this.roomId = null;
   }
+  // 지도 위 위치 — 실내에 있으면 들어간 가게 문 앞
+  get worldPos() { return this.room ? this.outPos : this.pos; }
 
   async load() {
     await loadRealPeople();
@@ -146,12 +152,14 @@ export class Walker {
   }
 
   cellAt(x, z) {
+    if (this.room) return this.room.cellAt(x, z);
     const i = Math.floor((x + R) / CELL), j = Math.floor((z + R) / CELL);
     if (i < 0 || j < 0 || i >= N || j >= N) return 1;
     return this.grid[j * N + i];
   }
   // 발밑 표면 높이 (m) — 주변 4칸을 보간해 연석이 계단처럼 튀지 않게
   heightAt(x, z) {
+    if (this.room) return 0;
     const fx = (x + R) / CELL - 0.5, fz = (z + R) / CELL - 0.5;
     const i = Math.floor(fx), j = Math.floor(fz);
     if (i < 0 || j < 0 || i >= N - 1 || j >= N - 1) return 0;
@@ -289,9 +297,13 @@ export class Walker {
     // 성신여대 정문 근처에서 출발하면 지도와 같은 길(data/routes.json)을 그대로 따라감
     const rt = this.map.routeOf?.(id);
     const st = this.map.routes?.start;
-    if (rt && st && Math.hypot(this.pos.x - st.x, this.pos.z - st.z) < 30) {
-      this.path = [this.pos.clone().setY(0), ...rt.pts.map(([x, z]) => new THREE.Vector3(x, 0, z))];
-    } else this.path = this.findPath(this.pos, this.freeNear(d.x, d.z, 40));
+    const P = this.worldPos;
+    const room = this.room;
+    this.room = null;           // 길 찾기는 지도 격자로
+    if (rt && st && Math.hypot(P.x - st.x, P.z - st.z) < 30) {
+      this.path = [P.clone().setY(0), ...rt.pts.map(([x, z]) => new THREE.Vector3(x, 0, z))];
+    } else this.path = this.findPath(P, this.freeNear(d.x, d.z, 40));
+    this.room = room;
     this.drawTrail();
     // 바닥에 길 안내 띠 (공간 색)
     this.map.showGuide?.(this.path, p.color, (x, z) => this.heightAt(x, z));
@@ -384,6 +396,7 @@ export class Walker {
     this.fromFov = cam.fov;
   }
   exit() {
+    if (this.room) this.leaveRoom();
     this.active = false;
     this.auto = false;
     this.model.visible = false;
@@ -405,6 +418,59 @@ export class Walker {
     if (document.pointerLockElement) document.exitPointerLock();
     map.flyTo(this.pos, 220, 0.9);
   }
+  /* ── 실내 들어가기 · 나오기 ───────────────────────── */
+  canEnter(id = this.arrived) { return !this.room && !!id && hasInterior(id); }
+  enterRoom(id = this.arrived) {
+    if (!this.canEnter(id)) return false;
+    const room = getInterior(id, this.map);
+    if (!room) return false;
+    this.outPos = this.pos.clone();
+    this.outYaw = this.yaw;
+    this.room = room;
+    this.roomId = id;
+    room.group.visible = true;
+    this.auto = false;
+    this.pos.copy(room.spawn);
+    this.ground = 0; this.air = 0; this.vy = 0; this.speed = 0; this.lastDir = null;
+    this.yaw = this.camYaw = 0;           // 매장 안쪽(+z)을 바라봄
+    this.camPitch = this.view === 'first' ? 0 : 0.12;
+    this.snap = true;
+    this.roadName = `${room.name} 안`;
+    this.shopNear = null;
+    this.map.labelRenderer.domElement.style.visibility = 'hidden';
+    this.cb.onRoom?.(id, true);
+    return true;
+  }
+  leaveRoom() {
+    const room = this.room;
+    if (!room) return false;
+    const id = this.roomId;
+    room.group.visible = false;
+    this.room = null;
+    this.roomId = null;
+    this.pos.copy(this.outPos);
+    this.ground = this.heightAt(this.pos.x, this.pos.z); this.air = 0; this.vy = 0; this.speed = 0; this.lastDir = null;
+    this.yaw = this.camYaw = wrap(this.outYaw + Math.PI);   // 문을 등지고 나옴
+    this.roadName = this.map.city?.roadAt(this.pos.x, this.pos.z) || '거리';
+    this.lastScan = 0;
+    this.snap = true;
+    this.map.labelRenderer.domElement.style.visibility = '';
+    this.map.setFilter(this.map.filter, false);              // 바깥 하늘 · 빛 되돌리기
+    this.cb.onRoom?.(id, false);
+    return true;
+  }
+  // 실내 조명 — 매 프레임 (테마가 바뀌는 중이어도 실내는 같은 전구색)
+  roomLight() {
+    const map = this.map;
+    map.hemi.color.set('#ffe2c2'); map.hemi.groundColor.set('#4a3a2e'); map.hemi.intensity = 0.75;
+    map.sun.color.set('#ffdcb4'); map.sun.intensity = 1.1;
+    map.sun.target.position.set(this.pos.x, 0, this.pos.z + 4);
+    map.sun.position.set(this.pos.x + 3, 40, this.pos.z + 6);
+    map.scene.environmentIntensity = 0.35;
+    map.renderer.toneMappingExposure = 1.0;
+    if (map.scene.fog) { map.scene.fog.near = 400; map.scene.fog.far = 3000; }
+  }
+
   setView(v) {
     this.view = v || (this.view === 'third' ? 'first' : 'third');
     this.model.visible = this.active && this.view === 'third';
@@ -422,7 +488,7 @@ export class Walker {
   }
   jump() { if (this.air <= 0.001) this.vy = 4.2; }
   toggleAuto() {
-    if (!this.target) return false;
+    if (!this.target || this.room) return false;
     this.auto = !this.auto;
     if (this.auto) this.setTarget(this.target);
     return this.auto;
@@ -443,7 +509,7 @@ export class Walker {
     if (joyLive && Math.abs(this.joy.x) > 0.3) this.turn(-this.joy.x * dt * 1.6);
     let spd = this.input.run ? RUN : WALK;
     let mx = 0, mz = 0;
-    if (this.auto && this.path.length) {
+    if (this.auto && this.path.length && !this.room) {
       while (this.path.length > 1 && Math.hypot(this.path[0].x - this.pos.x, this.path[0].z - this.pos.z) < 2.2) this.path.shift();
       const wp = this.path[Math.min(2, this.path.length - 1)];
       const dx = wp.x - this.pos.x, dz = wp.z - this.pos.z;
@@ -472,6 +538,7 @@ export class Walker {
       if (!this.blocked(px, pz)) { this.pos.x = px; this.pos.z = pz; }
     } else this.lastDir = null;
     if (this.view === 'first') this.yaw = this.camYaw;
+    if (this.room && this.room.leaving(this.pos.x, this.pos.z) && Math.cos(this.yaw) < -0.2) { this.leaveRoom(); }
 
     // 발밑 높이 · 점프 · 중력
     const gh = this.heightAt(this.pos.x, this.pos.z);
@@ -520,10 +587,12 @@ export class Walker {
       // 카메라가 건물 안에 들어가지 않게 당기기
       for (let d = 0.8; d <= dist; d += 0.25) {
         const x = head.x - dir.x * d, z = head.z - dir.z * d;
-        if (this.cellAt(x, z) === 1 && head.y - dir.y * d < 30) { dist = Math.max(1.1, d - 0.45); break; }
+        const hit = this.room ? this.room.wallAt(x, z) : this.cellAt(x, z) === 1 && head.y - dir.y * d < 30;
+        if (hit) { dist = Math.max(1.1, d - 0.45); break; }
       }
       camPos = head.clone().sub(dir.clone().multiplyScalar(dist)).add(new THREE.Vector3(0, 0.3, 0));
       camPos.y = Math.max(camPos.y, this.ground + 0.4);
+      if (this.room) camPos.y = Math.min(camPos.y, this.room.ceiling - 0.45);
       lookAt = head.clone().add(new THREE.Vector3(0, 0.05 + Math.abs(Math.sin(u.ph)) * 0.02 * bob, 0));
       fov = run ? 62 : 56;
     }
@@ -537,8 +606,10 @@ export class Walker {
       cam.near = k > 0.6 ? 0.1 : 2;
       cam.far = k > 0.6 ? 3200 : 9000;
     } else {
-      cam.position.lerp(camPos, this.view === 'first' ? 1 : Math.min(1, dt * 9));
-      cam.quaternion.slerp(goalQ, this.view === 'first' ? 1 : Math.min(1, dt * 12));
+      const snap = this.snap || this.view === 'first';
+      this.snap = false;
+      cam.position.lerp(camPos, snap ? 1 : Math.min(1, dt * 9));
+      cam.quaternion.slerp(goalQ, snap ? 1 : Math.min(1, dt * 12));
       cam.fov += (fov - cam.fov) * Math.min(1, dt * 3);
       cam.near = 0.1; cam.far = 3200;
     }
@@ -546,10 +617,13 @@ export class Walker {
     map.controls.target.copy(this.pos);
 
     // 그림자 · 안개를 캐릭터 주변에 맞춤 (그림자 텍셀을 격자에 맞춰 떨림 방지)
-    const sx = Math.round(this.pos.x / 2) * 2, sz = Math.round(this.pos.z / 2) * 2;
-    map.sun.target.position.set(sx, 0, sz);
-    map.sun.position.set(sx, 0, sz).add(map.sunDir.clone().multiplyScalar(300));
-    if (map.fogBase) { map.scene.fog.near = map.fogBase.near * 0.14; map.scene.fog.far = map.fogBase.far * 0.3; }
+    if (this.room) this.roomLight();
+    else {
+      const sx = Math.round(this.pos.x / 2) * 2, sz = Math.round(this.pos.z / 2) * 2;
+      map.sun.target.position.set(sx, 0, sz);
+      map.sun.position.set(sx, 0, sz).add(map.sunDir.clone().multiplyScalar(300));
+      if (map.fogBase) { map.scene.fog.near = map.fogBase.near * 0.14; map.scene.fog.far = map.fogBase.far * 0.3; }
+    }
 
     for (const b of this.beams) {
       b.beam.material.uniforms.uTime.value = time;
@@ -559,15 +633,16 @@ export class Walker {
 
     // 가장 가까운 공간 · 도착
     let near = null, nd = Infinity;
+    const P = this.worldPos;
     for (const [id, p] of map.pins) {
       const g = this.goal(id);
-      const d = Math.hypot(g.x - this.pos.x, g.z - this.pos.z);
+      const d = Math.hypot(g.x - P.x, g.z - P.z);
       if (d < nd) { nd = d; near = id; }
       p.el.classList.toggle('far', d > 320);
     }
     this.nearest = { id: near, dist: nd };
-    let arrived = nd < ARRIVE_DOOR ? near : null;
-    if (this.forceArrive) {
+    let arrived = this.room ? this.roomId : nd < ARRIVE_DOOR ? near : null;
+    if (this.forceArrive && !this.room) {
       const fp = this.goal(this.forceArrive);
       if (fp && Math.hypot(fp.x - this.pos.x, fp.z - this.pos.z) < 30) arrived = this.forceArrive; else this.forceArrive = null;
     }
@@ -578,7 +653,7 @@ export class Walker {
       if (arrived && !this.stamps.has(arrived)) { this.stamps.add(arrived); LS.set('gbk_stamps', [...this.stamps]); this.cb.onStamp?.(arrived, this.stamps.size); }
     }
     // 길 이름 · 가게 (0.25초마다)
-    if (time - (this.lastScan || 0) > 0.25) {
+    if (!this.room && time - (this.lastScan || 0) > 0.25) {
       this.lastScan = time;
       const city = map.city;
       if (city) {
@@ -594,7 +669,8 @@ export class Walker {
   bearingTo(id) {
     const p = this.goal(id);
     if (!p) return null;
-    const dx = p.x - this.pos.x, dz = p.z - this.pos.z;
+    const P = this.worldPos;
+    const dx = p.x - P.x, dz = p.z - P.z;
     return { rel: wrap(Math.atan2(dx, dz) - this.camYaw), dist: Math.hypot(dx, dz) };
   }
 
@@ -603,6 +679,7 @@ export class Walker {
   drawMinimap(ctx, size, opts = {}) {
     const s = size / 2;
     const viewR = opts.viewR || 130;
+    const P = this.worldPos;
     const pinsOut = [];
     const k = s / viewR;
     ctx.clearRect(0, 0, size, size);
@@ -614,24 +691,24 @@ export class Walker {
     const th = opts.northUp ? 0 : -Math.PI / 2 - Math.atan2(Math.cos(this.camYaw), Math.sin(this.camYaw));
     ctx.rotate(th);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(this.minimap, (-R - this.pos.x) * k, (-R - this.pos.z) * k, N * k, N * k);
+    ctx.drawImage(this.minimap, (-R - P.x) * k, (-R - P.z) * k, N * k, N * k);
     // 달리는 차 · 행인
     const city = this.map.city;
     if (city) {
       ctx.fillStyle = '#ffd35a';
-      for (const c of city.traffic) { if (c.x === undefined) continue; ctx.fillRect((c.x - this.pos.x) * k - 2, (c.z - this.pos.z) * k - 2, 4, 4); }
+      for (const c of city.traffic) { if (c.x === undefined) continue; ctx.fillRect((c.x - P.x) * k - 2, (c.z - P.z) * k - 2, 4, 4); }
       ctx.fillStyle = 'rgba(255,255,255,.85)';
-      for (const n of city.npcs) { if (!n.p.visible) continue; ctx.beginPath(); ctx.arc((n.p.position.x - this.pos.x) * k, (n.p.position.z - this.pos.z) * k, 1.8, 0, TAU); ctx.fill(); }
+      for (const n of city.npcs) { if (!n.p.visible) continue; ctx.beginPath(); ctx.arc((n.p.position.x - P.x) * k, (n.p.position.z - P.z) * k, 1.8, 0, TAU); ctx.fill(); }
     }
     if (this.path.length) {
       ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 3; ctx.setLineDash([5, 5]);
       ctx.beginPath();
-      this.path.forEach((p, i) => { const x = (p.x - this.pos.x) * k, y = (p.z - this.pos.z) * k; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+      this.path.forEach((p, i) => { const x = (p.x - P.x) * k, y = (p.z - P.z) * k; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
       ctx.stroke(); ctx.setLineDash([]);
     }
     for (const [id, p] of this.map.pins) {
       const g = this.goal(id);
-      const x = (g.x - this.pos.x) * k, y = (g.z - this.pos.z) * k;
+      const x = (g.x - P.x) * k, y = (g.z - P.z) * k;
       const r = id === this.target ? 8 : 6;
       ctx.fillStyle = `#${p.color.getHexString()}`;
       ctx.strokeStyle = this.stamps.has(id) ? '#ffd35a' : '#fff'; ctx.lineWidth = 2.5;

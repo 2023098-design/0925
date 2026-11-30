@@ -284,3 +284,10 @@ body.walking .keyGuide { top: calc(var(--top) + 154px); }
 #guideList li b { display: block; font-size: 14px; }
 #guideList li small { color: var(--r-body); font-size: 12px; }
 @media (max-width: 720px) { .guideBody { grid-template-columns: 1fr; } #guideMap { width: 200px; height: 200px; justify-self: center; } .guidePanel { bottom: 260px; } }
+
+/* 실내 들어가기 · 나오기 — 잠깐 어두워짐 */
+.roomFade { position: absolute; inset: 0; background: #0b0908; opacity: 0; pointer-events: none; transition: opacity .3s ease; z-index: 5; }
+.roomFade.on { opacity: 1; transition-duration: .28s; }
+.near button kbd { font: inherit; font-size: 10.5px; opacity: .8; margin-left: 2px; padding: 0 4px; border-radius: 4px; background: rgba(255,255,255,.22); }
+.near button kbd { color: #fff; }
+body.inroom .compass { opacity: 0; pointer-events: none; }

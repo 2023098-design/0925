@@ -1280,8 +1280,11 @@ export class Map3D {
       a.needsUpdate = true;
     }
     if (this.city?.group.visible) {
-      const focus = walking ? { x: this.walker.pos.x, z: this.walker.pos.z, isPlayer: true } : { x: this.controls.target.x, z: this.controls.target.z };
-      this.city.update(dt, time, focus, walking);
+      // 실내에 있으면 거리 행인 · 꽃잎은 쉬고, 차는 가게 문 앞 기준으로
+      const inRoom = walking && !!this.walker.room;
+      const wp = walking ? this.walker.worldPos : null;
+      const focus = walking ? { x: wp.x, z: wp.z, isPlayer: !inRoom } : { x: this.controls.target.x, z: this.controls.target.z };
+      this.city.update(dt, time, focus, walking && !inRoom);
     }
     this.composer.render(dt);
     if (this.shotCb) { const cb = this.shotCb; this.shotCb = null; cb(this.renderer.domElement.toDataURL('image/jpeg', 0.92)); }

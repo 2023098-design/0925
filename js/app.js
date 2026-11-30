@@ -878,6 +878,7 @@ function onKey(e) {
     if (k === 'Tab') { e.preventDefault(); nextTarget(e.shiftKey ? -1 : 1); return; }
     if (k === 'Enter') { const id = w.arrived || w.target || w.nearest?.id; if (id) openPlace(id, { fly: false }); return; }
     if (k === 'o' || k === 'O') { changeOutfit(); return; }
+    if (k === 'i' || k === 'I') { toggleRoom(); return; }
     if (k === 'k' || k === 'K') { togglePhoto(); return; }
     if (k === 'b' || k === 'B') { toggleSound(); return; }
     return;
@@ -938,7 +939,7 @@ async function toggleWalk(on, opts = {}) {
     if (!m) return;
     toast('🚶 캐릭터를 불러오는 중…');
     avatarOf = (await import('./walker.js')).avatarURL;
-    const w = await m.ensureWalker({ onFrame: walkFrame, onArrive, onStamp, onShop, onStep: (run, surf) => sound.step(run, surf) });
+    const w = await m.ensureWalker({ onFrame: walkFrame, onArrive, onStamp, onShop, onRoom, onStep: (run, surf) => sound.step(run, surf) });
     const at = opts.at ? m.pins.get(opts.at)?.anchor : null;
     w.enter({ at: at ? w.freeNear(at.x + 25, at.z + 25, 90) : null, target: opts.target });
     if (!opts.keepSheet) closeSheet();
@@ -956,6 +957,7 @@ async function toggleWalk(on, opts = {}) {
   } else if (map?.walking) {
     map.walker.exit();
     held.clear();
+    document.body.classList.remove('inroom');
     if (document.body.classList.contains('photo')) togglePhoto(false);
     document.body.classList.remove('walking');
     $('#walkUi').hidden = true;
@@ -984,7 +986,8 @@ function nextTarget(dir = 1) {
   const w = map.walker;
   const ids = [...map.pins.keys()].sort((a, b) => {
     const pa = map.pins.get(a).anchor, pb = map.pins.get(b).anchor;
-    return Math.hypot(pa.x - w.pos.x, pa.z - w.pos.z) - Math.hypot(pb.x - w.pos.x, pb.z - w.pos.z);
+    const P = w.worldPos;
+    return Math.hypot(pa.x - P.x, pa.z - P.z) - Math.hypot(pb.x - P.x, pb.z - P.z);
   });
   const i = ids.indexOf(w.target);
   const id = ids[(i + dir + ids.length) % ids.length] ?? ids[0];
@@ -1056,7 +1059,8 @@ function walkFrame(w) {
     const arrow = `<span class="arrow" style="transform:rotate(${-br.rel}rad)">⬆</span>`;
     const name = esc(placeName(id));
     let html;
-    if (w.arrived) html = `🎉 <b>${esc(placeName(w.arrived))}</b> 도착! <button data-open="${w.arrived}">상세 보기 ⏎</button>`;
+    if (w.room) html = `☕ <b>${esc(placeName(w.roomId))}</b> 매장 안 · 문으로 걸어 나가면 밖으로 <button data-room>🚪 나가기 <kbd>I</kbd></button>`;
+    else if (w.arrived) html = `🎉 <b>${esc(placeName(w.arrived))}</b> 도착! ${w.canEnter() ? '<button data-room>☕ 안으로 들어가기 <kbd>I</kbd></button>' : ''}<button data-open="${w.arrived}">상세 보기 ⏎</button>`;
     else if (w.target) html = `🧭 목적지 <b>${name}</b> ${arrow} ${Math.round(br.dist)}m · 걸어서 약 ${Math.max(1, Math.round(br.dist / 1.3 / 60))}분${w.auto ? ' · 자동 걷기 중' : ''}`;
     else html = `📍 가장 가까운 곳 <b>${name}</b> ${arrow} ${Math.round(br.dist)}m`;
     if (panel.dataset.html !== html) { panel.innerHTML = html; panel.dataset.html = html; }
@@ -1077,7 +1081,8 @@ function walkFrame(w) {
   }
   if (sound.on && map.city) {
     let cd = 99;
-    for (const c of map.city.traffic) if (c.x !== undefined) cd = Math.min(cd, Math.hypot(c.x - w.pos.x, c.z - w.pos.z));
+    const P = w.worldPos;
+    for (const c of map.city.traffic) if (c.x !== undefined) cd = Math.min(cd, Math.hypot(c.x - P.x, c.z - P.z) + (w.room ? 30 : 0));
     sound.update(cd, map.night);
   }
   if ($('#btnAuto').getAttribute('aria-pressed') !== String(w.auto)) syncWalkButtons();
@@ -1086,6 +1091,35 @@ function walkFrame(w) {
     walkStateT = now;
     sendTD({ type: 'walkstate', on: true, view: w.view, road: w.roadName, nearest: placeName(w.nearest?.id), dist: Math.round(w.nearest?.dist || 0), target: placeName(w.target), arrived: placeName(w.arrived) });
   }
+}
+// 실내 들어가기 · 나오기 (가게 문 앞에서 I) — 잠깐 어두워졌다가 밝아짐
+function toggleRoom() {
+  const w = map?.walker;
+  if (!map?.walking || toggleRoom.busy) return;
+  if (!w.room && !w.canEnter()) {
+    if (w.arrived) toast('이 공간은 아직 실내가 없어요');
+    return;
+  }
+  toggleRoom.busy = true;
+  const fade = $('#roomFade');
+  fade.classList.add('on');
+  setTimeout(() => {
+    if (w.room) w.leaveRoom(); else w.enterRoom();
+    held.clear();
+    requestAnimationFrame(() => fade.classList.remove('on'));
+    toggleRoom.busy = false;
+  }, 320);
+}
+function onRoom(id, inside) {
+  document.body.classList.toggle('inroom', inside);
+  if (inside) {
+    openGuide(false);
+    pop('☕', `${placeName(id)} 안으로`);
+    toast('☕ 매장 안이에요 — 걸어서 둘러보고, 입구 문으로 걸어 나가거나 I 를 누르면 밖으로 나가요');
+  } else pop('🚪', '밖으로 나왔어요');
+  // 걸어 나오면 페이드 없이 바뀌므로 짧게 깜빡
+  const fade = $('#roomFade');
+  if (!toggleRoom.busy && fade) { fade.classList.add('on'); setTimeout(() => fade.classList.remove('on'), 160); }
 }
 function onArrive(id) {
   if (!id) return;
@@ -1122,7 +1156,8 @@ function openGuide(on = true) {
   const w = map.walker;
   const rows = state.places.map((p) => {
     const g = w.goal(p.id);
-    return { p, d: g ? Math.hypot(g.x - w.pos.x, g.z - w.pos.z) : Infinity };
+    const P = w.worldPos;
+    return { p, d: g ? Math.hypot(g.x - P.x, g.z - P.z) : Infinity };
   }).sort((a, b) => a.d - b.d);
   $('#guideList').innerHTML = rows.map(({ p, d }) => `<li data-guide="${p.id}" tabindex="0" class="${w.target === p.id ? 'on' : ''}"><i style="--c:${catOf(p).c}">${catOf(p).e}</i><span><b>${esc(p.name)}</b><small>${esc(p.category)} · ${Math.round(d)}m · 걸어서 약 ${Math.max(1, Math.round(d / 70))}분</small></span></li>`).join('');
   drawGuide(w);
@@ -1212,6 +1247,7 @@ function bind() {
     if (jump) { $(`#${jump.dataset.jump}`, sheetBody)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     const card = t.closest('.card');
     if (card) { openPlace(+card.dataset.id); return; }
+    if (t.closest('[data-room]')) { toggleRoom(); return; }
     const open = t.closest('[data-open]');
     if (open) { if (open.closest('#profilePanel')) setPanel(false); openPlace(+open.dataset.open); return; }
     const go = t.closest('[data-go]');
