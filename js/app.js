@@ -1303,20 +1303,10 @@ function onArrive(id) {
 // 공간 스탬프 · 가게 도감
 const SHOP_COL = { f: '#c0392b', c: '#6b4a2f', b: '#5b2d82', k: '#d4901a', s: '#1f6fb2', h: '#c9507f', p: '#2e8b57', m: '#2f3a4a', g: '#3a4f8f' };
 const CATN = { f: '음식점', c: '카페', b: '술집', k: '빵·디저트', s: '편의점', h: '미용실', p: '약국', m: '쇼핑', g: '동네 명소' };
-function onStamp(id, n) {
-  syncWalkStats();
-  setTimeout(() => toast(`🏅 스탬프 ${n}/${map.pins.size} · ${placeName(id)} 방문 도장을 찍었어요`), 900);
-}
-function onShop(s, n, total) {
-  syncWalkStats();
-  if (n % 5 === 0 || n === total) toast(`🏪 동네 가게 ${n}/${total}곳 발견!`);
-}
-function syncWalkStats() {
-  const w = map?.walker;
-  if (!w) return;
-  $('#stampN').textContent = `${[...w.stamps].filter((id) => map.pins.has(id)).length}/${map.pins.size}`;
-  $('#shopN').textContent = `${[...w.found].filter((n) => map.city?.shopNames.has(n)).length}/${map.city?.shopNames.size || 0}`;
-}
+// 스탬프 · 가게 개수 표시(🏅 · 🏪)와 알림은 화면에서 뺐습니다 (기록은 걷기 기능 안에 그대로)
+function onStamp() {}
+function onShop() {}
+function syncWalkStats() {}
 /* ── 길 안내 (미니맵 클릭 → 공간 고르기 → 바닥에 길) ─────────── */
 let guidePins = [];
 function drawGuide(w) {
