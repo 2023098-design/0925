@@ -1269,15 +1269,17 @@ function onRoom(id, inside) {
   if (sound.on) sound.master?.gain.setTargetAtTime(inside ? 0.08 : 0.5, sound.ctx.currentTime, 0.5);   // 거리 소리는 작게
   cafePanel.id = inside ? id : null;
   $('#cafePanel').hidden = !inside;
-  if (inside) {
-    // 메뉴 탭은 카페일 때만 (스터디카페는 리뷰 · 게시판만)
-    const isCafe = state.places.find((p) => p.id === id)?.category === '카페';
+  if (inside) (async () => {
+    // 메뉴 탭은 메뉴가 있는 카페일 때만 (스터디카페 · 마이스페이스 등은 리뷰 · 게시판만)
+    if (!cafePanel.menu) { try { cafePanel.menu = await fetch('./data/menu.json', { cache: 'no-cache' }).then((r) => r.json()); } catch { cafePanel.menu = {}; } }
+    if (cafePanel.id !== id) return;
+    const isCafe = !!cafePanel.menu[id];
     $('#cafeMenuTab').hidden = !isCafe;
     $('#cafeTabLabel').textContent = isCafe ? '📋 메뉴 · 리뷰 · 게시판' : '📋 리뷰 · 게시판';
     cafePanel.tab = isCafe ? 'menu' : 'reviews'; cafePanel.switched = false;
     renderCafePanel(); openCafePanel(window.innerWidth > 900);
     loadMemos().then(syncBoard3D);
-  }
+  })();
   if (inside) {
     openGuide(false);
     pop('☕', `${placeName(id)} 안으로`);
