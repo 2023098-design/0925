@@ -54,6 +54,18 @@ export class Ambience {
     this.ctx = null;
     this.kind = null;
     this.muted = false;
+    this.noiseOn = false;
+    // Safari 등은 소리 파일을 클릭 · 키 입력 순간에만 틀게 해 줌 → 첫 클릭 · 키 입력 때 미리 '잠금 해제'
+    // (스터디 공간 안이면 그대로 틀고, 아니면 소리 없이 잠깐 틀었다 멈춤)
+    const unlock = () => {
+      if (!this.init()) return;
+      this.ctx.resume();
+      this.noise.play().then(() => {
+        if (!this.noiseOn) this.noise.pause();
+        ['pointerdown', 'keydown', 'touchstart'].forEach((e) => window.removeEventListener(e, unlock, true));
+      }).catch(() => {});
+    };
+    ['pointerdown', 'keydown', 'touchstart'].forEach((e) => window.addEventListener(e, unlock, true));
   }
   init() {
     if (this.ctx) return true;
@@ -93,6 +105,7 @@ export class Ambience {
   // 백색소음 켜기 · 끄기 (천천히 커지고 작아짐)
   setNoise(on) {
     const t = this.ctx.currentTime;
+    this.noiseOn = on;
     clearTimeout(this.noiseStop);
     this.noiseGain.gain.cancelScheduledValues(t);
     // 공부에 방해되지 않게 은은한 크기 (위 압축기가 소리를 자동으로 키우므로 여기서 낮춤)
