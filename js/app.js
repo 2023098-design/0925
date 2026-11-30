@@ -852,7 +852,7 @@ function onKey(e) {
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key;
   if (k === 'm' || k === 'M') { setMode(state.mode === 'web' ? 'map' : 'web'); return; }
-  // 매장 안에서는 F = 의자에 앉기 · 일어나기, R = 리뷰 · 메뉴 창
+  // 매장 안에서는 F = 의자에 앉기 · 일어나기, R = 메뉴 · 게시판 창
   if ((k === 'f' || k === 'F') && map?.walking && map.walker.room) { map.walker.toggleSeat(); return; }
   if ((k === 'r' || k === 'R') && map?.walking && map.walker.room) { openCafePanel(); return; }
   if ((k === 'p' || k === 'P') && map?.walking && map.walker.room) { openBoard(); return; }
@@ -1009,7 +1009,9 @@ function nextTarget(dir = 1) {
 function syncWalkButtons() {
   const w = map?.walker;
   if (!w) return;
-  $('#btnView .lb').textContent = w.view === 'first' ? '1인칭' : '3인칭';
+  // 버튼에는 '누르면 바뀔 시점'을 씁니다 (지금 3인칭이면 「1인칭으로」)
+  $('#btnView .lb').textContent = w.view === 'first' ? '3인칭으로' : '1인칭으로';
+  $('#btnView').title = w.view === 'first' ? '3인칭(어깨 너머)으로 보기 (V)' : '1인칭(내 눈)으로 보기 (V)';
   $('#btnAuto').setAttribute('aria-pressed', String(w.auto));
 }
 function buildCompass() {
@@ -1139,7 +1141,7 @@ function updateStudyTimer() {
   $('#studyTimerSub').textContent = `오늘 총 ${fmtDur(studyToday() + sec)} · 움직이면 끝나요`;
 }
 
-// 매장 안 왼쪽 리뷰 · 메뉴 창
+// 매장 안 왼쪽 메뉴 · 게시판 창 (3D 지도 안에서는 리뷰를 보여 주지 않음)
 const cafePanel = { id: null, tab: 'menu', menu: null };
 function openCafePanel(on) {
   const body = $('#cafeBody');
@@ -1152,18 +1154,9 @@ async function renderCafePanel() {
   const place = state.places.find((p) => p.id === id);
   if (!place) return;
   $('#cafeName').textContent = place.name;
-  const s = statsOf(place);
-  $('#cafeRating').innerHTML = s.avg === null ? '아직 리뷰가 없어요' : `<span class="stars">★</span> ${s.avg.toFixed(1)} · 리뷰 ${s.count}개`;
   $$('#cafePanel [data-ctab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.ctab === cafePanel.tab)));
   const box = $('#cafeScroll');
   if (cafePanel.tab === 'board') { await loadMemos(); renderBoard(box, id); return; }
-  if (cafePanel.tab === 'reviews') {
-    const reviews = state.reviews.filter((r) => r.placeId === id).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id);
-    box.innerHTML = `${reviews.length ? reviews.map(reviewHTML).join('') : '<p class="cafeNote">아직 리뷰가 없어요</p>'}
-      <button type="button" class="writeBtn" data-open="${id}">✍️ 리뷰 쓰기 · 상세 보기</button>
-      <p class="cafeNote">기본 리뷰는 서비스 시연용 예시 리뷰예요.</p>`;
-    return;
-  }
   if (!cafePanel.menu) {
     box.innerHTML = '<p class="cafeNote">메뉴 불러오는 중…</p>';
     try { cafePanel.menu = await fetch('./data/menu.json', { cache: 'no-cache' }).then((r) => r.json()); } catch { cafePanel.menu = {}; }
@@ -1171,9 +1164,9 @@ async function renderCafePanel() {
   }
   const m = cafePanel.menu[id];
   if (!m) {
-    // 메뉴가 없는 공간(스터디카페 등)은 리뷰 탭으로
-    if (!cafePanel.switched) { cafePanel.switched = true; cafePanel.tab = 'reviews'; renderCafePanel(); return; }
-    box.innerHTML = '<p class="cafeNote">이 공간은 아직 메뉴 정보가 없어요. 💬 리뷰 탭에서 이용 후기를 볼 수 있어요.</p>';
+    // 메뉴가 없는 공간(스터디카페 등)은 게시판 탭으로
+    if (!cafePanel.switched) { cafePanel.switched = true; cafePanel.tab = 'board'; renderCafePanel(); return; }
+    box.innerHTML = '<p class="cafeNote">이 공간은 아직 메뉴 정보가 없어요. 📌 게시판 탭에서 메모를 남겨 보세요.</p>';
     return;
   }
   let n = 0;
@@ -1283,13 +1276,13 @@ function onRoom(id, inside) {
   cafePanel.id = inside ? id : null;
   $('#cafePanel').hidden = !inside;
   if (inside) (async () => {
-    // 메뉴 탭은 메뉴가 있는 카페일 때만 (스터디카페 · 마이스페이스 등은 리뷰 · 게시판만)
+    // 메뉴 탭은 메뉴가 있는 카페일 때만 (스터디카페 · 마이스페이스 등은 게시판만)
     if (!cafePanel.menu) { try { cafePanel.menu = await fetch('./data/menu.json', { cache: 'no-cache' }).then((r) => r.json()); } catch { cafePanel.menu = {}; } }
     if (cafePanel.id !== id) return;
     const isCafe = !!cafePanel.menu[id];
     $('#cafeMenuTab').hidden = !isCafe;
-    $('#cafeTabLabel').textContent = isCafe ? '📋 메뉴 · 리뷰 · 게시판' : '📋 리뷰 · 게시판';
-    cafePanel.tab = isCafe ? 'menu' : 'reviews'; cafePanel.switched = false;
+    $('#cafeTabLabel').textContent = isCafe ? '📋 메뉴 · 게시판' : '📋 게시판';
+    cafePanel.tab = isCafe ? 'menu' : 'board'; cafePanel.switched = false;
     renderCafePanel(); openCafePanel(window.innerWidth > 900);
     loadMemos().then(syncBoard3D);
   })();

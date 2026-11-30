@@ -520,6 +520,8 @@ export class Interior {
     const tables = [];
     for (const z of [15.4, 18.0, 20.6, 23.4]) for (const x of [-4.4, -2.0, 0.4, 2.8]) tables.push([x + (rnd() - 0.5) * 0.15, z + (rnd() - 0.5) * 0.12]);
     tables.push([4.7, 18.6], [4.7, 21.2], [4.7, 23.8]);    // 소파 앞
+    this.tables = tables;                                   // 주문한 메뉴를 테이블 안에 놓을 때 씀
+    this.tableHalf = 0.36;                                  // 테이블 상판 0.72m 의 절반
     const oak = this.mat({ map: canvasTex(256, 256, woodTex({ w: 256, h: 256, plank: 256, base: [200, 156, 98], seed: 41 })), roughness: 0.45 });
     const topG = new THREE.BoxGeometry(0.72, 0.035, 0.72);
     const colG = mergeGeometries([
@@ -741,26 +743,52 @@ export class Interior {
     g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     g.scale.setScalar(0.001);
     this.group.add(g);
-    this.study = { g, flip, cupG, t: 0, next: 4 + Math.random() * 4, orders: [] };
+    // 내가 앉은 의자의 테이블 (의자에서 0.62m 앞) — 주문한 메뉴를 이 상판 안에만 놓습니다
+    const ahead = [c.x + fx * 0.62, c.z + fz * 0.62];
+    const table = (this.tables || []).reduce((best, t) => {
+      const d = Math.hypot(t[0] - ahead[0], t[1] - ahead[1]);
+      return d < best.d ? { t, d } : best;
+    }, { t: ahead, d: 0.5 }).t;
+    this.study = { g, flip, cupG, t: 0, next: 4 + Math.random() * 4, orders: [], c, table };
   }
-  // 앉은 자리에서 주문한 메뉴를 테이블 위에 (책 오른쪽 · 최대 2개, 새로 시키면 오래된 것부터 치움)
+  // 앉은 자리에서 주문한 메뉴를 테이블 위에 — 책 건너편(테이블 안쪽 절반)에 최대 3개 나란히.
+  // 더 시키면 오래된 것부터 치움. 메뉴 크기를 재서 상판 밖으로 삐져나가지 않게 자리를 당깁니다.
   addOrder(model) {
     const s = this.study;
     if (!s) return false;
     if (s.cupG) s.cupG.visible = false;
-    if (s.orders.length >= 2) {
+    if (s.orders.length >= 3) {
       const old = s.orders.shift();
       s.g.remove(old.o);
       old.o.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); } });
     }
-    for (const [i, od] of s.orders.entries()) od.o.position.set(0.5, 0, -0.02 + i * 0.01);   // 먼저 온 건 조금 옆으로
-    model.position.set(0.3, 0, -0.06);
-    model.rotation.y = Math.PI + 0.3;
-    // 책 묶음은 앉은 사람 쪽으로 돌려져 있어 그 안에서도 앞쪽으로
+    // 메뉴 바닥 크기 (반지름처럼 씀)
+    const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
     s.g.add(model);
-    s.orders.push({ o: model, t: 0 });
+    s.orders.push({ o: model, t: 0, half: Math.max(size.x, size.z) / 2, turn: (Math.random() - 0.5) * 0.6 });
     model.scale.setScalar(0.001);
+    this.layoutOrders();
     return true;
+  }
+  // 주문한 메뉴 자리 정하기 (테이블 기준으로 계산 → 상판 안으로 당김 → 책 묶음 좌표로 바꿈)
+  layoutOrders() {
+    const s = this.study;
+    const { c, table } = s;
+    const fx = Math.sin(c.ry), fz = Math.cos(c.ry);   // 앉은 사람 앞쪽
+    const rx = fz, rz = -fx;                          // 옆쪽
+    const slots = [[0.19, 0.17], [-0.19, 0.17], [0, 0.2]];   // [옆, 앞] — 테이블 가운데 기준, 책 건너편 절반
+    const th = s.g.rotation.y, cos = Math.cos(th), sin = Math.sin(th);
+    s.orders.forEach((od, i) => {
+      const [side, front] = slots[i];
+      let x = rx * side + fx * front, z = rz * side + fz * front;   // 테이블 가운데에서 얼마나
+      const lim = Math.max(0, (this.tableHalf ?? 0.36) - od.half - 0.03);   // 가장자리 여유 3cm
+      x = Math.max(-lim, Math.min(lim, x)); z = Math.max(-lim, Math.min(lim, z));
+      // 책 묶음(s.g) 안의 좌표로 바꿈 (s.g 는 y축으로 th 만큼 돌아 있음)
+      const dx = table[0] + x - s.g.position.x, dz = table[1] + z - s.g.position.z;
+      od.o.position.x = dx * cos - dz * sin;
+      od.o.position.z = dx * sin + dz * cos;
+      od.o.rotation.y = Math.PI + od.turn;
+    });
   }
   clearStudyProps() {
     if (!this.study) return;

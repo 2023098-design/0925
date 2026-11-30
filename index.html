@@ -127,7 +127,7 @@ if (document.documentElement.classList.contains('embed-mode')) {
       <div><kbd>Tab</kbd> 다음 공간 · <kbd>Enter</kbd> 상세 · <kbd>Space</kbd> 투어</div>
       <div><kbd>F</kbd> 테마 바꾸기 · <kbd>U</kbd> 위에서 보기 · <kbd>R</kbd> 처음 시점</div>
       <div><kbd>G</kbd> 🚶 캐릭터로 거리 걷기 (1인칭 · 3인칭)</div>
-      <div class="sub">걷기 모드: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동 · <kbd>Shift</kbd> 달리기 · <kbd>Space</kbd> 점프 · <kbd>V</kbd> 시점 · <kbd>N</kbd> 자동 걷기 · 스타벅스 성신여대정문점은 문 앞에 가면 자동으로 들어가요 · <kbd>I</kbd> 나가기 · 매장 안: <kbd>F</kbd> 의자에 앉아 공부하기 (공부 시간 표시) · <kbd>B</kbd> 음악 끄기 · <kbd>R</kbd> 메뉴 · 리뷰 · 게시판 창 · <kbd>P</kbd> 게시판 (게시판 앞에서)</div>
+      <div class="sub">걷기 모드: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동 · <kbd>Shift</kbd> 달리기 · <kbd>Space</kbd> 점프 · <kbd>V</kbd> 시점 · <kbd>N</kbd> 자동 걷기 · 스타벅스 성신여대정문점은 문 앞에 가면 자동으로 들어가요 · <kbd>I</kbd> 나가기 · 매장 안: <kbd>F</kbd> 의자에 앉아 공부하기 (공부 시간 표시) · <kbd>B</kbd> 음악 끄기 · <kbd>R</kbd> 메뉴 · 게시판 창 · <kbd>P</kbd> 게시판 (게시판 앞에서)</div>
       <div><kbd>C</kbd> ✋ 손 제스처 · 손바닥을 좌우로 휙 → 테마 변경</div>
       <div><kbd>M</kbd> 웹 ↔ 3D 맵 · <kbd>Esc</kbd> 닫기</div>
     </div>
@@ -147,7 +147,7 @@ if (document.documentElement.classList.contains('embed-mode')) {
       <div class="shop-tag" id="shopTag" aria-live="polite"></div>
       <div class="minimap-wrap"><canvas class="minimap" id="minimap" width="360" height="360" aria-label="미니맵 — 누르면 길 안내" title="누르면 길 안내 지도가 열려요" role="button" tabindex="0"></canvas><img class="walk-avatar" id="walkAvatar" alt="내 캐릭터"></div>
       <div class="walk-bar" role="toolbar" aria-label="걷기 조작">
-        <button id="btnView" title="시점 바꾸기 (V)">👁<span class="lb">3인칭</span><kbd>V</kbd></button>
+        <button id="btnView" title="1인칭(내 눈)으로 보기 (V)">👁<span class="lb">1인칭으로</span><kbd>V</kbd></button>
         <button id="btnTarget" title="다음 목적지 (Tab)">🧭<span class="lb">목적지</span><kbd>Tab</kbd></button>
         <button id="btnAuto" aria-pressed="false" title="목적지까지 자동 걷기 (N)">🚶‍♀️<span class="lb">자동 걷기</span><kbd>N</kbd></button>
         <button id="btnOutfit" title="옷차림 바꾸기 (O)">👕<span class="lb">옷</span><kbd>O</kbd></button>
@@ -157,11 +157,11 @@ if (document.documentElement.classList.contains('embed-mode')) {
       </div>
       <div class="roomFade" id="roomFade" aria-hidden="true"></div>
       <div class="studyTimer" id="studyTimer" hidden aria-live="polite"><span class="dot"></span><div><b id="studyTimerMain">공부한 지 0초</b><small id="studyTimerSub"></small></div></div>
-      <aside class="cafePanel" id="cafePanel" hidden aria-label="매장 메뉴 · 리뷰 · 게시판">
-        <button type="button" class="cafeTab" id="cafeTab" aria-expanded="false" aria-controls="cafeBody"><span id="cafeTabLabel">📋 리뷰 · 게시판</span> <kbd>R</kbd></button>
+      <aside class="cafePanel" id="cafePanel" hidden aria-label="매장 메뉴 · 게시판">
+        <button type="button" class="cafeTab" id="cafeTab" aria-expanded="false" aria-controls="cafeBody"><span id="cafeTabLabel">📋 게시판</span> <kbd>R</kbd></button>
         <div class="cafeBody" id="cafeBody" hidden>
-          <header><b id="cafeName"></b><span id="cafeRating"></span><button type="button" class="cafeClose" id="cafeClose" aria-label="접기">‹</button></header>
-          <nav class="cafeTabs" role="tablist"><button type="button" role="tab" data-ctab="menu" id="cafeMenuTab" aria-selected="true">☕ 메뉴</button><button type="button" role="tab" data-ctab="reviews" aria-selected="false">💬 리뷰</button><button type="button" role="tab" data-ctab="board" aria-selected="false">📌 게시판</button></nav>
+          <header><b id="cafeName"></b><button type="button" class="cafeClose" id="cafeClose" aria-label="접기">‹</button></header>
+          <nav class="cafeTabs" role="tablist"><button type="button" role="tab" data-ctab="menu" id="cafeMenuTab" aria-selected="true">☕ 메뉴</button><button type="button" role="tab" data-ctab="board" aria-selected="false">📌 게시판</button></nav>
           <div class="cafeScroll" id="cafeScroll"></div>
         </div>
       </aside>
@@ -269,10 +269,11 @@ if (document.documentElement.classList.contains('embed-mode')) {
         </ul>
       </div>
     </div>
+    <p style="font-size:12px;opacity:.7;margin-top:10px">스터디 공간 배경 소리: “TU Delft Library, quiet study room” by el_mar · <a href="https://commons.wikimedia.org/wiki/File:20121112_TU_Delft_Library,_quiet_study_room_-_general_ambience_-_SoundCloud_-_el_mar.ogg" target="_blank" rel="noopener">Wikimedia Commons</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a> (모노 · 반복용으로 편집)</p>
     <div class="row"><button class="btn sm primary" value="ok">알겠어요</button></div>
   </form>
 </dialog>
 
-<script type="module" src="js/app.js?v=embed-20261201"></script>
+<script type="module" src="js/app.js?v=view-sound-20261201"></script>
 </body>
 </html>

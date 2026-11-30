@@ -78,7 +78,30 @@ export class Ambience {
     const wet = ctx.createGain(); wet.gain.value = 0.5;
     tone.connect(verb); verb.connect(wet).connect(this.master);
     this.master.connect(ctx.destination);
+    // 스터디 공간: 실제 대학 도서관 열람실 녹음 (약 4분, 끊김 없이 반복) — 피아노 대신 이 소리를 틉니다
+    // 출처: "20121112 TU Delft Library, quiet study room - general ambience" by el_mar, CC BY 3.0
+    //       https://commons.wikimedia.org/wiki/File:20121112_TU_Delft_Library,_quiet_study_room_-_general_ambience_-_SoundCloud_-_el_mar.ogg
+    //       (원본을 모노로 바꾸고 끝과 처음을 겹쳐 반복되게 다듬음 · 자세한 표기는 assets/audio/CREDITS.md)
+    this.noise = new Audio('./assets/audio/library-study-room.m4a');
+    this.noise.loop = true;
+    this.noise.preload = 'none';                  // 스터디 공간에 들어갈 때 불러옴
+    this.noiseGain = ctx.createGain(); this.noiseGain.gain.value = 0;
+    // 바스락 · 딸깍 소리는 은은하게: 높은 소리 -6dB, 갑자기 큰 소리(기침 · 키보드)는 눌러 줌
+    const soft = ctx.createBiquadFilter(); soft.type = 'highshelf'; soft.frequency.value = 2500; soft.gain.value = -6;
+    const tame = ctx.createDynamicsCompressor();
+    tame.threshold.value = -32; tame.knee.value = 6; tame.ratio.value = 6; tame.attack.value = 0.003; tame.release.value = 0.25;
+    ctx.createMediaElementSource(this.noise).connect(soft).connect(tame).connect(this.noiseGain).connect(this.master);
     return true;
+  }
+  // 백색소음 켜기 · 끄기 (천천히 커지고 작아짐)
+  setNoise(on) {
+    const t = this.ctx.currentTime;
+    clearTimeout(this.noiseStop);
+    this.noiseGain.gain.cancelScheduledValues(t);
+    // 공부에 방해되지 않게 은은한 크기 (위 압축기가 소리를 자동으로 키우므로 여기서 낮춤)
+    this.noiseGain.gain.setTargetAtTime(on ? 0.25 : 0, t, on ? 1.0 : 0.5);
+    if (on) this.noise.play().catch(() => {});
+    else this.noiseStop = setTimeout(() => this.noise.pause(), 2500);   // 다 작아진 뒤 멈춤 (다시 들어가면 이어서)
   }
   // kind: 'cafe' | 'study' | null(끔)
   set(kind) {
@@ -88,7 +111,15 @@ export class Ambience {
     ctx.resume();
     this.kind = kind;
     clearInterval(this.timer);
+    this.setNoise(kind === 'study');
     if (!kind) { this.master.gain.setTargetAtTime(0, t, 0.6); this.music.gain.setTargetAtTime(0, t, 0.6); return; }
+    if (kind === 'study') {
+      // 스터디 공간은 피아노 없이 도서관 백색소음만
+      this.music.gain.cancelScheduledValues(t);
+      this.music.gain.setTargetAtTime(0, t, 0.6);
+      this.master.gain.setTargetAtTime(this.muted ? 0 : 1.1, t, 0.8);
+      return;
+    }
     this.song = SONG[kind];
     this.beat = 60 / this.song.bpm;
     this.music.gain.cancelScheduledValues(t);
