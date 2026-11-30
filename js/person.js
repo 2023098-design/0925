@@ -6,10 +6,10 @@ import * as THREE from 'three';
 import { realReady, makeRealPerson, animRealPerson } from './realperson.js';
 
 export const OUTFITS = [
-  { n: '트렌치코트', real: 0, top: '#f3f1ea', bottom: '#4b6fa6', hair: '#2a1f1a', bag: '#2f3a4a', skin: '#f0c8a4' },
-  { n: '후디', real: 1, top: '#2d2f36', bottom: '#9ab6d8', hair: '#3a2a20', bag: '#c9a36a', skin: '#f0c8a4' },
-  { n: '트렌치코트 · 밝은 색', real: 0, tint: '#fff4e6', top: '#d65a57', bottom: '#34363c', hair: '#1c1a19', bag: '#f2c230', skin: '#e9bd97' },
-  { n: '후디 · 회색', real: 1, tint: '#d9dde3', top: '#9fbf8f', bottom: '#e6dfcf', hair: '#5a3a26', bag: '#8a5a34', skin: '#f3d0ae' },
+  { n: 'YUNA', real: 0, top: '#f3f1ea', bottom: '#4b6fa6', hair: '#2a1f1a', bag: '#2f3a4a', skin: '#f0c8a4' },
+  { n: 'MIN', real: 1, top: '#2d2f36', bottom: '#9ab6d8', hair: '#3a2a20', bag: '#c9a36a', skin: '#f0c8a4' },
+  { n: 'YUNA · 밝은 색', real: 0, tint: '#fff4e6', top: '#d65a57', bottom: '#34363c', hair: '#1c1a19', bag: '#f2c230', skin: '#e9bd97' },
+  { n: 'MIN · 밝은 색', real: 1, tint: '#d9dde3', top: '#9fbf8f', bottom: '#e6dfcf', hair: '#5a3a26', bag: '#8a5a34', skin: '#f3d0ae' },
 ];
 
 const TOPS = ['#f3f1ea', '#2d2f36', '#c94f4f', '#6f8fb5', '#e7c879', '#8aa77b', '#b79ac4', '#e8e2d4', '#23252b'];

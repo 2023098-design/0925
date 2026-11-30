@@ -1,13 +1,14 @@
 /* ────────────────────────────────────────────────────────────
    실사 사람 캐릭터 — Higgsfield(Meshy)로 만든 리깅 + 걷기 애니메이션 GLB
-   assets/people/woman.glb · man.glb 를 한 번 불러와 복제해서
+   assets/people/yuna.glb · min.glb 를 한 번 불러와 복제해서
    내 캐릭터와 거리를 걷는 행인이 같이 씁니다. 불러오지 못하면 블록 캐릭터(person.js)를 그대로 씁니다.
    ──────────────────────────────────────────────────────────── */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const FILES = ['./assets/people/woman.glb', './assets/people/man.glb'];
-const HEIGHTS = [1.63, 1.75];
+// 0 YUNA (여자 · 165cm) · 1 MIN (남자 · 178cm) — 사용자가 준 캐릭터 시트로 만든 모델
+const FILES = ['./assets/people/yuna.glb', './assets/people/min.glb'];
+const HEIGHTS = [1.65, 1.78];
 const SRC = [];          // { scene, clip }
 let loading = null;
 
@@ -30,7 +31,14 @@ export function loadRealPeople() {
         o.frustumCulled = false;   // 스킨 메시는 움직이면 경계 상자가 틀려서
         if (o.material) { o.material.roughness = Math.max(0.55, o.material.roughness ?? 0.8); o.material.metalness = 0; }
       });
-      SRC[i] = { scene, clip: g.animations[0] || null };
+      const clip = g.animations[0] || null;
+      // 제자리 걷기로: 골반(Hips) 위치의 앞뒤 · 좌우 이동은 첫 프레임 값으로 고정 (위아래 흔들림만 남김)
+      for (const t of clip?.tracks || []) {
+        if (!/hips\.position$/i.test(t.name)) continue;
+        const v = t.values;
+        for (let k = 3; k < v.length; k += 3) { v[k] = v[0]; v[k + 2] = v[2]; }
+      }
+      SRC[i] = { scene, clip };
       resolve(true);
     }, undefined, () => { console.warn(`실사 캐릭터를 불러오지 못했어요: ${url}`); resolve(false); });
   }))).then((r) => r.some(Boolean));
