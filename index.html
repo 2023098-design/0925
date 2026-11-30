@@ -131,14 +131,14 @@
     <div class="map-hints" id="mapHints">
       <div><kbd>←↑↓→</kbd> 이동 <kbd>Q</kbd><kbd>E</kbd> 회전 <kbd>Z</kbd><kbd>X</kbd> 줌</div>
       <div><kbd>Tab</kbd> 다음 공간 <kbd>Enter</kbd> 상세 <kbd>F</kbd> 필터 <kbd>Space</kbd> 투어</div>
-      <div><kbd>G</kbd> 🚶 캐릭터로 거리 걷기 (1인칭 · 3인칭) <kbd>L</kbd> 시간대</div>
+      <div><kbd>G</kbd> 🚶 캐릭터로 거리 걷기 (1인칭 · 3인칭) <kbd>L</kbd> 시간대 <kbd>T</kbd> 위에서 보기</div>
       <div>✋ 손바닥을 좌우로 휙 → 필터 변경</div>
     </div>
     <div class="walk-ui" id="walkUi" hidden>
       <div class="compass" id="compass" aria-hidden="true"><div class="compass-track" id="compassTrack"></div><i class="compass-center"></i></div>
       <div class="near" id="nearPanel" aria-live="polite"></div>
       <div class="road-sign" id="roadSign" aria-live="polite"><small>지금 걷는 길</small><b id="roadName">성신여대입구역</b></div>
-      <div class="walk-stats" title="방문 도장 · 발견한 동네 가게"><span>🏅 <b id="stampN">0/11</b></span><span>🏪 <b id="shopN">0/0</b></span></div>
+      <div class="walk-stats" title="방문 도장 · 발견한 동네 가게"><span>🏅 <b id="stampN">0/12</b></span><span>🏪 <b id="shopN">0/0</b></span></div>
       <div class="shop-tag" id="shopTag" aria-live="polite"></div>
       <div class="minimap-wrap"><canvas class="minimap" id="minimap" width="360" height="360" aria-label="미니맵"></canvas><img class="walk-avatar" id="walkAvatar" alt="내 캐릭터"></div>
       <div class="walk-bar" role="toolbar" aria-label="걷기 조작">
@@ -156,6 +156,7 @@
     <div class="map-tools">
       <button id="btnWalk" aria-pressed="false" title="캐릭터로 걷기 (G)">🚶</button>
       <button id="btnTour" aria-pressed="false" title="자동 투어 (Space)">▶</button>
+      <button id="btnTop" title="위에서 보기 · 북쪽이 위 (T)">🧭</button>
       <button id="btnReset" title="처음 시점 (R)">⌂</button>
       <button id="btnZoomIn" title="확대 (Z)">＋</button>
       <button id="btnZoomOut" title="축소 (X)">－</button>

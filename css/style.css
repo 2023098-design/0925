@@ -324,6 +324,9 @@ body.mode-map #map3d { opacity: 1; pointer-events: auto; }
 .pin-label.mini:hover > :not(i) { display: inline; }
 .lm-label { transition: opacity .3s; }
 .lm-label { font-size: 11.5px; font-weight: 800; letter-spacing: .02em; padding: 4px 9px; border-radius: 8px; color: var(--surface); background: color-mix(in srgb, var(--ink) 78%, transparent); white-space: nowrap; transform: translateY(-10px); }
+.route-start, .route-info { font-size: 12px; font-weight: 800; padding: 5px 10px; border-radius: 999px; white-space: nowrap; transform: translateY(-8px); box-shadow: 0 4px 14px rgb(0 0 0 / .18); pointer-events: none; }
+.route-start { color: #fff; background: #1f2a44; }
+.route-info { color: var(--ink); background: color-mix(in srgb, var(--surface) 94%, transparent); }
 
 .map-ui { position: absolute; inset: 0; pointer-events: none; }
 .map-ui > * { pointer-events: auto; }

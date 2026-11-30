@@ -180,8 +180,10 @@ export class Walker {
 
   spawn(at) {
     let p = at;
+    const st = this.map.routes?.start;
+    if (!p && st) p = new THREE.Vector3(st.x, 0, st.z);   // 성신여대 정문에서 시작 (길 안내 출발점과 같은 곳)
     if (!p) {
-      // 성신여대입구역 1번 출구 앞에서 시작
+      // 길 안내 데이터가 없으면 성신여대입구역 1번 출구 앞에서 시작
       const ex = this.map.city?.data?.exits?.find((e) => String(e[0]) === '1') || this.map.city?.data?.exits?.[0];
       p = new THREE.Vector3();
       if (ex) p.set(ex[1] + 3, 0, ex[2] + 3);
@@ -282,7 +284,12 @@ export class Walker {
     if (!p) return;
     this.trailMat.color.copy(p.color).lerp(new THREE.Color('#ffffff'), 0.35);
     const d = this.goal(id);
-    this.path = this.findPath(this.pos, this.freeNear(d.x, d.z, 40));
+    // 성신여대 정문 근처에서 출발하면 지도와 같은 길(data/routes.json)을 그대로 따라감
+    const rt = this.map.routeOf?.(id);
+    const st = this.map.routes?.start;
+    if (rt && st && Math.hypot(this.pos.x - st.x, this.pos.z - st.z) < 30) {
+      this.path = [this.pos.clone().setY(0), ...rt.pts.map(([x, z]) => new THREE.Vector3(x, 0, z))];
+    } else this.path = this.findPath(this.pos, this.freeNear(d.x, d.z, 40));
     this.drawTrail();
   }
 

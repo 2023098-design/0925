@@ -326,6 +326,7 @@ export class Map3D {
     this.city = new City(this);
     try { await this.city.load(); } catch (e) { console.warn('거리 소품을 불러오지 못했어요', e); this.city = null; }
     this.updateData(places, geo, stats);
+    await this.loadRoutes();
     this.setFilter(filterIndex, false);
     this.bindPointer();
     addEventListener('resize', () => this.resize());
@@ -415,10 +416,17 @@ export class Map3D {
     ringGeo.rotateX(-Math.PI / 2);
     for (const p of this.places) {
       const anchor = this.anchors[p.id];
-      if (!anchor) continue;
       const pos = new THREE.Vector3();
-      anchor.getWorldPosition(pos);
-      const mesh = this.pinMeshes.find((m) => m.name === `Pin_${p.id}`);
+      let mesh = this.pinMeshes.find((m) => m.name === `Pin_${p.id}`);
+      if (anchor) anchor.getWorldPosition(pos);
+      else {
+        // GLB 를 다시 굽지 않고 새로 추가한 공간 (예: 마이스페이스) → geo.json 좌표로 핀을 직접 세움
+        const g = this.geo?.places.find((q) => q.id === p.id);
+        if (!g) continue;
+        const [x, z] = this.ll2xz(g.lat, g.lng);
+        pos.set(x, 16, z);
+        mesh = this.makePinMesh(p.id, pos);
+      }
       const color = new THREE.Color(CAT_COLOR[p.category] || '#8888aa');
       if (mesh) {
         mesh.material = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.45, roughness: 0.35, metalness: 0.1 });
@@ -459,6 +467,174 @@ export class Map3D {
       l.position.copy(pos).add(new THREE.Vector3(0, 8, 0));
       this.scene.add(l);
     }
+  }
+
+  // 위도 · 경도 → three.js 좌표 (x 동쪽, z 남쪽, m) — tools/prepare_street.py 와 같은 식
+  ll2xz(lat, lng) {
+    const c = this.geo?.center || { lat: 37.5912, lng: 127.019 };
+    const kx = 111320 * Math.cos((c.lat * Math.PI) / 180);
+    return [(lng - c.lng) * kx, -(lat - c.lat) * 110540];
+  }
+
+  // GLB 에 없는 공간용 핀 (물방울 모양)
+  makePinMesh(id, pos) {
+    const g = new THREE.SphereGeometry(3.2, 24, 16);
+    const tip = new THREE.ConeGeometry(2.2, 5.5, 24);
+    tip.rotateX(Math.PI);
+    tip.translate(0, -4.4, 0);
+    const mesh = new THREE.Group();
+    mesh.add(new THREE.Mesh(g), new THREE.Mesh(tip));
+    mesh.name = `Pin_${id}`;
+    mesh.position.copy(pos);
+    this.scene.add(mesh);
+    // 다른 핀과 같은 방식으로 재질 · 크기를 바꿀 수 있게 첫 메시를 대표로, 나머지는 재질을 공유
+    const head = mesh.children[0];
+    Object.defineProperty(mesh, 'material', {
+      get: () => head.material,
+      set: (m) => { for (const c of mesh.children) { c.material = m; c.userData.pid = id; } },
+    });
+    Object.defineProperty(mesh, 'castShadow', { set: (v) => { for (const c of mesh.children) c.castShadow = v; }, get: () => head.castShadow });
+    for (const c of mesh.children) c.userData.pid = id;
+    this.pinMeshes.push(...mesh.children);
+    return mesh;
+  }
+
+  /* ── 길 안내: 성신여대 정문 → 공간 (data/routes.json) ─── */
+  async loadRoutes() {
+    try {
+      const r = await fetch('./data/routes.json', { cache: 'no-cache' });
+      if (!r.ok) throw new Error(r.status);
+      this.routes = await r.json();
+    } catch (e) { console.warn('길 안내 데이터를 불러오지 못했어요', e); this.routes = null; return; }
+    this.routeGroup = new THREE.Group();
+    this.routeGroup.visible = false;
+    this.scene.add(this.routeGroup);
+    this.routeMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+      uniforms: { uColor: { value: new THREE.Color('#ff6f91') }, uTime: this.uniforms.uTime },
+      vertexShader: 'attribute float aS; varying float vS; varying float vV; void main(){ vS = aS; vV = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `uniform vec3 uColor; uniform float uTime; varying float vS; varying float vV;
+        void main(){
+          float edge = smoothstep(0.0, 0.18, vV) * smoothstep(1.0, 0.82, vV);
+          float core = 1.0 - smoothstep(0.25, 0.5, abs(vV - 0.5));
+          float dash = step(0.5, fract(vS / 6.0 - uTime * 0.9));
+          vec3 c = mix(uColor, vec3(1.0), core * dash * 0.75);
+          gl_FragColor = vec4(c, 0.92 * edge);
+        }`,
+    });
+    this.routeMeshes = new Map();
+    for (const [id, rt] of Object.entries(this.routes.routes)) {
+      const mesh = new THREE.Mesh(this.ribbon(rt.pts, 4.2), this.routeMat);
+      mesh.renderOrder = 7;
+      mesh.visible = false;
+      this.routeGroup.add(mesh);
+      this.routeMeshes.set(+id, mesh);
+    }
+    // 출발점 표시 (성신여대 정문)
+    const st = this.routes.start;
+    const ringGeo = new THREE.RingGeometry(4, 6, 48);
+    ringGeo.rotateX(-Math.PI / 2);
+    this.startRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, depthWrite: false }));
+    this.startRing.position.set(st.x, 1.4, st.z);
+    this.startRing.renderOrder = 8;
+    this.routeGroup.add(this.startRing);
+    const sEl = document.createElement('div');
+    sEl.className = 'route-start';
+    sEl.textContent = `🎓 ${st.name} 출발`;
+    this.startLabel = new CSS2DObject(sEl);
+    this.startLabel.position.set(st.x, 10, st.z);
+    this.routeGroup.add(this.startLabel);
+    const iEl = document.createElement('div');
+    iEl.className = 'route-info';
+    this.routeInfoEl = iEl;
+    this.routeLabel = new CSS2DObject(iEl);
+    this.routeGroup.add(this.routeLabel);
+  }
+
+  // 꺾은선 → 땅에 깔리는 띠 (모서리는 이음매 방향으로 벌려서 끊김 없이)
+  ribbon(pts, width) {
+    const n = pts.length;
+    const pos = new Float32Array(n * 2 * 3);
+    const uv = new Float32Array(n * 2 * 2);
+    const as = new Float32Array(n * 2);
+    const idx = [];
+    let s = 0;
+    for (let i = 0; i < n; i++) {
+      const [x, z] = pts[i];
+      if (i) s += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]);
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+      let dx = b[0] - a[0], dz = b[1] - a[1];
+      const L = Math.hypot(dx, dz) || 1;
+      dx /= L; dz /= L;
+      let nx = -dz, nz = dx;
+      // 꺾인 곳은 띠 폭이 줄지 않게 보정
+      if (i > 0 && i < n - 1) {
+        const p = pts[i - 1];
+        const d1 = [x - p[0], z - p[1]];
+        const l1 = Math.hypot(...d1) || 1;
+        const cos = nx * (-d1[1] / l1) + nz * (d1[0] / l1);
+        const k = 1 / Math.max(0.5, cos);
+        nx *= k; nz *= k;
+      }
+      const y = 1.1;
+      const w = width / 2;
+      pos.set([x + nx * w, y, z + nz * w, x - nx * w, y, z - nz * w], i * 6);
+      uv.set([s, 0, s, 1], i * 4);
+      as.set([s, s], i * 2);
+      if (i < n - 1) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('aS', new THREE.BufferAttribute(as, 1));
+    g.setIndex(idx);
+    return g;
+  }
+
+  routeOf(id) { return this.routes?.routes[String(id)] || null; }
+
+  showRoute(id) {
+    if (!this.routeGroup) return;
+    const rt = id ? this.routeOf(id) : null;
+    this.routeGroup.visible = !!rt && !this.walking;
+    if (!rt) return;
+    for (const [rid, m] of this.routeMeshes) m.visible = rid === id;
+    const pin = this.pins.get(id);
+    if (pin) this.routeMat.uniforms.uColor.value.copy(pin.color);
+    const mid = rt.pts[Math.floor(rt.pts.length / 2)];
+    this.routeLabel.position.set(mid[0], 8, mid[1]);
+    this.routeInfoEl.textContent = `🚶 도보 ${rt.minutes}분 · ${rt.meters}m`;
+  }
+
+  // 선택한 공간까지의 길이 한눈에 들어오게 위에서 내려다보기
+  flyRoute(id) {
+    const rt = this.routeOf(id);
+    if (!rt) return false;
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const [x, z] of rt.pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    const c = new THREE.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2);
+    const span = Math.max(x1 - x0, (z1 - z0) * this.camera.aspect, 120);
+    this.flyTo(c, span * 1.9 + 120, 0.55);
+    return true;
+  }
+
+  // 정확히 위에서, 북쪽이 위로 — 네이버 지도(북쪽 위)와 같은 방향
+  topView() {
+    this.stopTour();
+    this.controls.minPolarAngle = 0;
+    const id = this.selectedId;
+    const rt = id && this.routeOf(id);
+    let c = new THREE.Vector3(60, 0, 0), dist = 1500;
+    if (rt) {
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const [x, z] of rt.pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      c = new THREE.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2);
+      dist = Math.max(x1 - x0, (z1 - z0) * this.camera.aspect, 140) * 1.9 + 120;
+    }
+    const off = new THREE.Vector3().setFromSphericalCoords(dist, 0.0005, 0);
+    this.tween = { p0: this.camera.position.clone(), t0: this.controls.target.clone(), p1: c.clone().add(off), t1: c, s: performance.now(), dur: 1300 };
+    this.touched();
   }
 
   buildDust() {
@@ -676,10 +852,12 @@ export class Map3D {
       if (p.spot) p.spot.material.emissiveIntensity = pid === id ? 0.9 : 0.25;
     }
     const pin = this.pins.get(id);
-    if (pin && fly) this.flyTo(pin.anchor, 300, 0.95);
+    this.showRoute(id);
+    if (pin && fly) this.flyRoute(id) || this.flyTo(pin.anchor, 300, 0.95);
   }
   clearSelection() {
     this.selectedId = null;
+    this.showRoute(null);
     for (const p of this.pins.values()) { p.el.classList.remove('sel'); if (p.spot) p.spot.material.emissiveIntensity = 0.25; }
   }
   setHover(id) {
@@ -764,12 +942,14 @@ export class Map3D {
   /* ── 카메라 조작 (키보드 · 제스처 · TD 공통) ───────── */
   touched() { this.lastInput = performance.now(); this.controls.autoRotate = false; }
   setHome(instant) {
+    if (this.controls) this.controls.minPolarAngle = 0.12;
     const off = new THREE.Vector3().setFromSphericalCoords(HOME.dist, HOME.phi, HOME.theta);
     if (instant) { this.controls.target.copy(HOME.target); this.camera.position.copy(HOME.target).add(off); this.controls.update(); return; }
     this.tween = { p0: this.camera.position.clone(), t0: this.controls.target.clone(), p1: HOME.target.clone().add(off), t1: HOME.target.clone(), s: performance.now(), dur: 1400 };
   }
   reset() { this.touched(); this.setHome(false); }
   flyTo(pos, dist = 300, phi = 0.95) {
+    this.controls.minPolarAngle = 0.12;
     const cur = new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(this.controls.target));
     const t1 = new THREE.Vector3(pos.x, Math.max(0, pos.y * 0.5), pos.z);
     const off = new THREE.Vector3().setFromSphericalCoords(dist, phi, cur.theta);
@@ -870,7 +1050,7 @@ export class Map3D {
     }
     // 오래 가만히 있으면 천천히 한 바퀴 (머물면서 구경하기)
     if (!this.walking) {
-      if (!this.tween && !this.touring && now - this.lastInput > 20000) { this.controls.autoRotate = true; this.controls.autoRotateSpeed = 0.35; }
+      if (!this.tween && !this.touring && this.controls.minPolarAngle > 0 && now - this.lastInput > 20000) { this.controls.autoRotate = true; this.controls.autoRotateSpeed = 0.35; }
       if (this.touring && !this.tween) { this.orbit(dt * 0.12, 0); this.lastInput = now - 1000; }
       this.controls.update();
     }
@@ -879,6 +1059,7 @@ export class Map3D {
     this.uniforms.uTime.value = time;
     this.grade.uniforms.uTime.value = time;
     const walking = this.walking;
+    if (this.routeGroup) this.routeGroup.visible = !walking && !!this.routeOf(this.selectedId);
     for (const [pid, p] of this.pins) {
       const show = !walking && !this.pinDim?.has(pid);
       if (p.mesh) {

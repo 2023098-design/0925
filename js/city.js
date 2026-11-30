@@ -313,7 +313,7 @@ export class City {
       add(x, z, a, Math.max(2.4, w), Math.max(2.6, y), 0.85, board(SIGNC[cat] || '#333', name));
       this.shops.push({ k: `${name}@${i}`, name, cat, x: x + Math.sin(a) * 2.2, z: z + Math.cos(a) * 2.2 });
     });
-    // 추천 공간 11곳 — 문 위에 큰 간판
+    // 추천 공간마다 — 문 위에 큰 간판
     const geo = this.map.geo;
     const COL = { '스터디카페': '#2f6fd6', '카페': '#c47a26', '디저트카페': '#d4901a' };
     this.placeSigns = [];

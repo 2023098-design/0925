@@ -365,6 +365,7 @@ function renderSheet() {
         <div><span>📍</span><span>${esc(place.address)}${g.floor ? '' : ''}</span><button class="copy" data-copy="${esc(place.address)}">복사</button></div>
         <div><span>🕒</span><span class="${oi.known ? '' : 'muted'}">${esc(oi.label)} ${oi.known ? (oi.open ? '· <b style="color:#1db36b">영업 중</b>' : '· 영업 종료') : ''}</span><span></span></div>
         ${g.floor ? `<div><span>🏢</span><span>${esc(g.floor)}</span><span></span></div>` : ''}
+        ${walkInfo(place.id)}
       </div>
       <div class="actions">
         <button class="btn" data-fly="${place.id}">🧊 3D 지도에서 보기</button>
@@ -466,6 +467,18 @@ function toggleFav(id) {
   toast(i >= 0 ? '저장을 해제했어요' : '♥ 저장했어요');
   render();
   if (state.selectedId === id) renderSheet();
+}
+
+/* ── 성신여대 정문 → 공간 도보 거리 (data/routes.json, tools/build_routes.py 로 생성) ── */
+let routeData = null;
+fetch('./data/routes.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+  routeData = d;
+  if (state.selectedId && sheet.classList.contains('on')) renderSheet();
+}).catch(() => {});
+function walkInfo(id) {
+  const r = routeData?.routes[String(id)];
+  if (!r) return '';
+  return `<div><span>🚶</span><span>${esc(routeData.start.name)}에서 도보 ${r.minutes}분 · ${r.meters}m</span><span></span></div>`;
 }
 
 /* ── 웹 ↔ 3D 모드 ────────────────────────────────────────── */
@@ -828,6 +841,7 @@ function onKey(e) {
   if (k === 'Enter') { const id = map.selectedId || map.hoverId; if (id) openPlace(id); return; }
   if (k === ' ') { e.preventDefault(); toggleTour(); return; }
   if (k === 'h' || k === 'H' || k === 'r' || k === 'R' || k === 'Home') { map.reset(); return; }
+  if (k === 't' || k === 'T') { map.topView(); return; }
 }
 function keyLoop() {
   if (map?.walking) {
@@ -1197,6 +1211,7 @@ function bind() {
   $('#btnShot').addEventListener('click', savePhoto);
   $('#btnPhotoExit').addEventListener('click', () => togglePhoto(false));
   $('#btnReset').addEventListener('click', () => map?.reset());
+  $('#btnTop').addEventListener('click', () => map?.topView());
   $('#btnZoomIn').addEventListener('click', () => map?.zoomBy(0.75));
   $('#btnZoomOut').addEventListener('click', () => map?.zoomBy(1.33));
   document.addEventListener('keydown', onKey);
