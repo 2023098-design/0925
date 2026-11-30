@@ -8,6 +8,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // 0 YUNA (여자 · 165cm) · 1 MIN (남자 · 178cm) — 사용자가 준 캐릭터 시트로 만든 모델
 const FILES = ['./assets/people/yuna.glb', './assets/people/min.glb'];
+// 달리기 동작 (같은 뼈대로 만든 애니메이션만 JSON 으로 — 메시 없이 가벼움)
+const RUN_FILES = ['./assets/people/yuna_run.json', './assets/people/min_run.json'];
 const HEIGHTS = [1.65, 1.78];
 const SRC = [];          // { scene, clip }
 let loading = null;
@@ -32,19 +34,63 @@ export function loadRealPeople() {
         if (o.material) { o.material.roughness = Math.max(0.55, o.material.roughness ?? 0.8); o.material.metalness = 0; }
       });
       const clip = g.animations[0] || null;
-      // 제자리 걷기로: 골반(Hips) 위치의 앞뒤 · 좌우 이동은 첫 프레임 값으로 고정 (위아래 흔들림만 남김)
-      for (const t of clip?.tracks || []) {
-        if (!/hips\.position$/i.test(t.name)) continue;
-        const v = t.values;
-        for (let k = 3; k < v.length; k += 3) { v[k] = v[0]; v[k + 2] = v[2]; }
-      }
-      SRC[i] = { scene, clip };
-      resolve(true);
+      if (clip) inPlace(clip);
+      const src = { scene, clip, run: null };
+      SRC[i] = src;
+      if (clip) Object.assign(src, analyse(scene, clip, s));
+      // 달리기 동작 (없으면 걷기를 빠르게)
+      fetch(RUN_FILES[i]).then((r) => (r.ok ? r.json() : null)).then((j) => {
+        if (!j) return;
+        const run = THREE.AnimationClip.parse(j);
+        inPlace(run);
+        src.run = run;
+        src.runSpeed = analyse(scene, run, s).speed;
+      }).catch(() => {}).finally(() => resolve(true));
     }, undefined, () => { console.warn(`실사 캐릭터를 불러오지 못했어요: ${url}`); resolve(false); });
   }))).then((r) => r.some(Boolean));
   return loading;
 }
 export const realReady = () => SRC.some(Boolean);
+
+// 제자리 동작으로: 골반(Hips) 위치의 앞뒤 · 좌우 이동은 첫 프레임 값으로 고정 (위아래 흔들림만 남김)
+function inPlace(clip) {
+  for (const t of clip.tracks) {
+    if (!/hips\.position$/i.test(t.name)) continue;
+    const v = t.values;
+    for (let k = 3; k < v.length; k += 3) { v[k] = v[0]; v[k + 2] = v[2]; }
+  }
+}
+
+// 동작 분석: ① 발이 땅을 미는 속도(클립 1배속일 때 m/s) → 실제 이동 속도에 맞춰 재생 속도를 정해 발이 미끄러지지 않게
+//            ② 두 발이 가장 가까이 모인 순간 → 서 있을 때 그 자세로
+function analyse(scene, clip, scale) {
+  const mixer = new THREE.AnimationMixer(scene);
+  const act = mixer.clipAction(clip);
+  act.play();
+  let lf = null, rf = null;
+  scene.traverse((o) => { if (!o.isBone) return; if (/left.?foot$/i.test(o.name)) lf = o; if (/right.?foot$/i.test(o.name)) rf = o; });
+  if (!lf || !rf) { act.stop(); return { speed: 1.3, standT: 0 }; }
+  const N = 120, dt = clip.duration / N;
+  const a = new THREE.Vector3(), b = new THREE.Vector3();
+  let prev = null, travel = 0, best = Infinity, standT = 0;
+  for (let i = 0; i <= N; i++) {
+    mixer.setTime(i * dt);
+    scene.updateMatrixWorld(true);
+    lf.getWorldPosition(a); rf.getWorldPosition(b);
+    const sep = Math.hypot(a.x - b.x, a.z - b.z);
+    if (sep < best) { best = sep; standT = i * dt; }
+    // 더 낮은 발이 땅을 디딘 발 — 그 발이 뒤로 밀린 거리 = 몸이 앞으로 간 거리
+    const planted = a.y < b.y ? a.clone() : b.clone();
+    const which = a.y < b.y;
+    if (prev && prev.which === which) travel += Math.abs(planted.z - prev.p.z);
+    prev = { p: planted, which };
+  }
+  act.stop();
+  mixer.uncacheRoot(scene);
+  scene.updateMatrixWorld(true);
+  const speed = travel / clip.duration;
+  return { speed: speed > 0.3 && speed < 8 ? speed : 1.3, standT };
+}
 
 // 스킨 메시까지 뼈대째 복제 (three.js SkeletonUtils.clone 과 같은 방식)
 function cloneSkinned(source) {
@@ -82,38 +128,44 @@ export function makeRealPerson(kind = 0, tint = null) {
   const mixer = new THREE.AnimationMixer(body);
   const action = src.clip ? mixer.clipAction(src.clip) : null;
   if (action) { action.play(); action.time = Math.random() * src.clip.duration; }
+  const runAction = src.run ? mixer.clipAction(src.run) : null;
+  if (runAction) { runAction.play(); runAction.setEffectiveWeight(0); }
   const sh = new THREE.Mesh(SHADOW_GEO, new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.22, depthWrite: false }));
   sh.rotation.x = -Math.PI / 2;
   sh.position.y = 0.02;
   sh.renderOrder = 4;
   root.add(sh);
   // 블록 캐릭터와 같은 userData 모양 (walker · city 가 그대로 씀)
-  root.userData = { real: true, mixer, action, clipLen: src.clip?.duration || 1, body, head: new THREE.Object3D(), shadow: sh, ph: Math.random() * 6, legs: [], arms: [] };
+  root.userData = { real: true, mixer, action, runAction, src, clipLen: src.clip?.duration || 1, body, head: new THREE.Object3D(), shadow: sh, ph: Math.random() * 6, legs: [], arms: [] };
   return root;
 }
 
-// amt: 0(서 있음)~1(걷기) · spd: m/s
+// amt: 0(서 있음)~1(걷기) · spd: m/s · run: 달리기(Shift)
 export function animRealPerson(p, amt, dt, spd, run = false) {
   const u = p.userData;
   u.ph += dt * (spd * 1.9 + 1);
   if (!u.action) return;
-  if (amt < 0.08) {
-    // 서 있을 때: 두 발이 모인 첫 프레임에서 멈춤
+  const src = u.src;
+  // 달리기 동작이 늦게 불러와졌으면 지금 붙임
+  if (!u.runAction && src.run) { u.runAction = u.mixer.clipAction(src.run); u.runAction.play(); u.runAction.setEffectiveWeight(0); }
+  const moving = amt >= 0.08;
+  const useRun = run && moving && !!u.runAction;
+  u.runW = (u.runW ?? 0) + ((useRun ? 1 : 0) - (u.runW ?? 0)) * Math.min(1, dt * 7);
+  if (!moving) {
+    // 서 있을 때: 두 발이 모인 순간의 자세로 부드럽게
     u.action.timeScale = 0;
-    u.action.time += (0 - u.action.time) * Math.min(1, dt * 10);
+    u.action.time += (src.standT - u.action.time) * Math.min(1, dt * 6);
+    if (u.runAction) u.runAction.timeScale = 0;
   } else {
-    // 걷는 속도에 맞춰 재생 (클립은 약 1.3m/s 기준)
-    u.action.timeScale = Math.max(0.4, (spd / 1.3) * (run ? 1.45 : 1)) * amt;
+    // 발이 미끄러지지 않게: 이동 속도 ÷ 동작이 가진 속도
+    const k = (spd / (src.speed || 1.3)) * amt;
+    u.action.timeScale = Math.min(1.9, Math.max(0.5, k));
+    if (u.runAction) u.runAction.timeScale = Math.min(1.7, Math.max(0.6, spd / (src.runSpeed || 3.5)));
   }
-  // 빠르게 갈 때(Shift)는 몸을 앞으로 기울여 뛰는 느낌 — 진짜 달리기 동작 파일이 있으면 그것으로 바뀜
-  const lean = run && amt > 0.3 ? 0.16 : 0;
+  u.action.setEffectiveWeight(1 - u.runW);
+  u.runAction?.setEffectiveWeight(u.runW);
+  // 달리기 동작이 없을 때만 몸을 기울여 흉내
+  const lean = run && moving && !u.runAction ? 0.16 : 0;
   u.body.rotation.x += (lean - u.body.rotation.x) * Math.min(1, dt * 8);
-  if (u.runAction) {
-    const w = run && amt > 0.3 ? 1 : 0;
-    u.runW = (u.runW ?? 0) + (w - (u.runW ?? 0)) * Math.min(1, dt * 6);
-    u.runAction.setEffectiveWeight(u.runW);
-    u.action.setEffectiveWeight(1 - u.runW);
-    u.body.rotation.x = 0;
-  }
   u.mixer.update(dt);
 }

@@ -14,8 +14,8 @@ import { loadRealPeople } from './realperson.js';
 const R = 560;
 const CELL = 1;
 const N = Math.ceil((R * 2) / CELL);
-const WALK = 2.6;           // m/s — 실제 걷는 속도보다 조금 빠르게
-const RUN = 6.5;
+const WALK = 1.5;           // m/s — 실사 캐릭터 걷기 동작과 발걸음이 맞는 속도 (발이 미끄러지지 않게)
+const RUN = 4.4;            // m/s — 달리기 동작과 맞는 속도
 const AUTO = 5;
 const BODY_R = 0.34;
 const ARRIVE_DOOR = 9;
