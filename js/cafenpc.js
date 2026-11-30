@@ -361,7 +361,7 @@ export class CafeNPCs {
         aR.rotation.z = -aL.rotation.z;
       }
       // 말풍선: 가까이 가면
-      const show = dP < 2.6;
+      const show = dP < 2.6 && dP > 0.9;   // 너무 가까우면 화면을 가리므로 숨김
       r.bubble.visible = show;
       if (show) {
         r.root.getWorldPosition(P);

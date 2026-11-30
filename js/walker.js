@@ -14,6 +14,7 @@ import { makePerson, animPerson, OUTFITS } from './person.js';
 import { loadRealPeople, realReady, sitRealPerson } from './realperson.js';
 import { hasInterior, getInterior } from './interior.js';
 import './studyroom.js';        // 스터디위드미 라운지 실내 (registerRoom)
+import './withstudy.js';        // 위드스터디 라운지 실내 (registerRoom)
 
 const R = 560;
 const CELL = 1;

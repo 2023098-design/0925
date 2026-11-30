@@ -1178,7 +1178,7 @@ function onRoom(id, inside) {
   if (inside) {
     openGuide(false);
     pop('☕', `${placeName(id)} 안으로`);
-    toast(`${id === 2 ? '📚' : '☕'} ${placeName(id)}에 들어왔어요 — 빈 의자 앞에서 F 로 앉기 · R 로 리뷰 · 메뉴 창 · 입구 문으로 걸어 나가면 밖으로`);
+    toast(`${id === 7 ? '☕' : '📚'} ${placeName(id)}에 들어왔어요 — 빈 의자 앞에서 F 로 앉기 · R 로 리뷰 · 메뉴 창 · 입구 문으로 걸어 나가면 밖으로`);
   } else pop('🚪', '밖으로 나왔어요');
   // 걸어 나오면 페이드 없이 바뀌므로 짧게 깜빡
   const fade = $('#roomFade');
