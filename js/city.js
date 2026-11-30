@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { makePerson, animPerson, randomOutfit } from './person.js';
 import { STOREFRONTS, buildStorefront, frameFor } from './storefront.js';
+import { buildCampusRoad } from './campusroad.js';
 
 const PROPS_URL = './assets/map/props.glb';
 const STREET_URL = './data/street.json';
@@ -78,6 +79,7 @@ export class City {
     this.buildSigns();
     this.storefronts = STOREFRONTS.map((id) => { try { return buildStorefront(this, id); } catch (e) { console.warn('가게 외관', id, e); return null; } }).filter(Boolean);
     this.buildLandmarks();
+    try { this.slope = buildCampusRoad(this); } catch (e) { console.warn('정문 오르막길', e); }
     this.buildTraffic();
     this.buildObstacles();
     this.shopNames = new Set(this.shops.map((x) => x.name));
@@ -115,6 +117,8 @@ export class City {
   }
 
   h(x, z) { return this.map.walker?.heightAt?.(x, z) ?? 0.36; }
+  // 정문 오르막길 · 성신관 앞 마당 높이 (js/campusroad.js)
+  slopeAt(x, z) { return this.slope ? this.slope.slopeAt(x, z) : 0; }
 
   buildLamps() {
     const L = this.data.lights;
@@ -493,9 +497,13 @@ export class City {
       g.fillText('성신여자대학교 수정캠퍼스', W / 2, 60);
       g.fillStyle = '#ffd34d'; g.font = '800 48px sans-serif'; g.fillText('환', 70, 64); g.fillText('영', W - 70, 64);
     });
-    const bm = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, 1.05), new THREE.MeshStandardMaterial({ map: banner, side: THREE.DoubleSide, roughness: 0.7 }));
-    bm.position.set(0, 4.3, -0.2);
-    gate.add(bm);
+    // 앞뒤 두 장 — 밖에서도 안에서도 글자가 바로 읽힘
+    for (const back of [false, true]) {
+      const bm = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, 1.05), new THREE.MeshStandardMaterial({ map: banner, roughness: 0.7 }));
+      bm.position.set(0, 4.3, back ? -0.18 : -0.22);
+      bm.rotation.y = back ? 0 : Math.PI;
+      gate.add(bm);
+    }
     this.group.add(gate);
   }
 

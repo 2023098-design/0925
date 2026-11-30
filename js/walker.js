@@ -173,10 +173,17 @@ export class Walker {
     const tx = fx - i, tz = fz - j;
     const H = this.hgt;
     const a = H[j * N + i], b = H[j * N + i + 1], c = H[(j + 1) * N + i], d = H[(j + 1) * N + i + 1];
-    return ((a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz) / 100;
+    const base = ((a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz) / 100;
+    return Math.max(base, this.map.city?.slopeAt?.(x, z) ?? 0);    // 정문 오르막길 · 성신관 앞 마당
   }
   blocked(x, z, r = BODY_R) {
     if (this.cellAt(x, z)) return true;
+    // 오르막길 옆 옹벽 · 마당 가장자리: 갑자기 0.7m 넘게 높아지는 곳은 못 올라감 (길로만 올라가기)
+    if (!this.room && this.map.city?.slopeAt) {
+      const to = this.map.city.slopeAt(x, z), from = this.map.city.slopeAt(this.pos.x, this.pos.z);
+      if (to - this.ground > 0.7) return true;
+      if (from > 0.4 && to < from - 0.7) return true;      // 옹벽 위에서 떨어지지 않게
+    }
     for (let k = 0; k < 8; k++) {
       const a = (k / 8) * TAU;
       if (this.cellAt(x + Math.cos(a) * r, z + Math.sin(a) * r)) return true;
@@ -711,8 +718,17 @@ export class Walker {
     // 실내가 있는 가게 문 앞에 도착하면 자동으로 들어감
     // 나온 뒤에는 문에서 조금(11m) 떨어졌다가 다시 와야 또 들어감 — 나오자마자 다시 들어가지 않게
     if (!this.room) {
-      if (this.roomArmed === false && (nd > ENTER_DOOR + 4 || !hasInterior(near))) this.roomArmed = true;
-      if (this.roomArmed !== false && nd < ENTER_DOOR && this.canEnter(near)) {
+      // 건물 앞면에 다가가도 (문 근처가 아니어도) 바로 들어감
+      let front = null;
+      for (const sf of map.city?.storefronts || []) {
+        const F = sf.frame, dx = this.pos.x - F.front.x, dz = this.pos.z - F.front.z;
+        const out = dx * F.n.x + dz * F.n.y, lat = dx * F.u.x + dz * F.u.y;
+        if (out < 2.2 && out > -1.5 && Math.abs(lat) < (sf.W ?? F.W) / 2 + 0.4 && hasInterior(sf.id)) { front = sf.id; break; }
+      }
+      if (this.roomArmed === false && ((nd > ENTER_DOOR + 1.2 && !front) || !hasInterior(near))) this.roomArmed = true;
+      const target = front || (nd < ENTER_DOOR ? near : null);
+      if (this.roomArmed !== false && target && this.canEnter(target)) {
+        near = target;
         this.roomArmed = false;
         if (this.cb.onAutoRoom) this.cb.onAutoRoom(near); else this.enterRoom(near);
       }
