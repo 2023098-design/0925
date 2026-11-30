@@ -1129,8 +1129,22 @@ async function renderCafePanel() {
   }
   const m = cafePanel.menu[id];
   if (!m) { box.innerHTML = '<p class="cafeNote">아직 메뉴 정보가 없어요</p>'; return; }
-  box.innerHTML = m.sections.map((sec) => `<h4>${esc(sec.name)}</h4>${sec.items.map((it) => `<div class="menuItem"><b>${esc(it.name)}</b>${it.price == null ? '<span class="price ask">매장 확인</span>' : `<span class="price">${it.price.toLocaleString('ko-KR')}원</span>`}${it.desc ? `<p>${esc(it.desc)}</p>` : ''}</div>`).join('')}`).join('')
+  let n = 0;
+  box.innerHTML = '<button type="button" class="menu3dBtn" data-menu3d="0">🎡 메뉴 3D로 보기 — 다이얼을 돌려 보세요</button>'
+    + m.sections.map((sec) => `<h4>${esc(sec.name)}</h4>${sec.items.map((it) => `<div class="menuItem" data-menu3d="${n++}" title="3D로 보기"><b>${esc(it.name)}</b>${it.price == null ? '<span class="price ask">매장 확인</span>' : `<span class="price">${it.price.toLocaleString('ko-KR')}원</span>`}${it.desc ? `<p>${esc(it.desc)}</p>` : ''}</div>`).join('')}`).join('')
     + `<p class="cafeNote">${esc(m.note || '')}</p>`;
+}
+// 메뉴 3D 보기 (다이얼로 돌리면 메뉴가 3D 로) — 처음 열 때 불러옴
+async function openMenu3DAt(i) {
+  const m = cafePanel.menu?.[cafePanel.id];
+  if (!m) return;
+  const items = m.sections.flatMap((sec) => sec.items.map((it) => ({ ...it, section: sec.name })));
+  try {
+    const { openMenu3D } = await import('./menu3d.js');
+    held.clear();
+    map?.walker?.setInput(0, 0, false);
+    openMenu3D(items, i);
+  } catch (err) { console.error(err); toast('3D 메뉴를 열지 못했어요'); }
 }
 // 실내 들어가기 · 나오기 (가게 문 앞에서 I) — 잠깐 어두워졌다가 밝아짐
 function toggleRoom(id) {
@@ -1297,6 +1311,8 @@ function bind() {
     if (ctab) { cafePanel.tab = ctab.dataset.ctab; renderCafePanel(); return; }
     if (t.closest('#cafeTab')) { openCafePanel(true); return; }
     if (t.closest('#cafeClose')) { openCafePanel(false); return; }
+    const m3 = t.closest('[data-menu3d]');
+    if (m3) { openMenu3DAt(+m3.dataset.menu3d); return; }
     const open = t.closest('[data-open]');
     if (open) { if (open.closest('#profilePanel')) setPanel(false); openPlace(+open.dataset.open); return; }
     const go = t.closest('[data-go]');

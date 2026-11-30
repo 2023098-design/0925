@@ -1,22 +1,79 @@
 {
-  "_설명": "매장 안 왼쪽 패널의 메뉴. 가격은 기사에 나온 톨(Tall) 가격만 적고, 나머지는 null(매장 · 앱에서 확인). 시드 JSON 이 아니라 data/ 에 따로 둠",
+  "_설명": "매장 안 왼쪽 패널의 메뉴. 가격은 기사에 나온 톨(Tall) 가격만 적고, 나머지는 null(매장 · 앱에서 확인). 시드 JSON 이 아니라 data/ 에 따로 둠. model 은 js/menu3d.js 의 3D 모형 이름, icon 은 다이얼 아이콘",
   "7": {
     "note": "가격은 톨(355ml) 기준 참고 가격이에요 (2026년 6월 기사 기준). 실제 가격은 매장 · 스타벅스 앱에서 확인해 주세요.",
     "sections": [
-      { "name": "커피", "items": [
-        { "name": "카페 아메리카노", "price": 4700, "desc": "진한 에스프레소에 물을 더한 기본 커피" },
-        { "name": "카페 라떼", "price": 5200, "desc": "에스프레소 + 스팀 우유" },
-        { "name": "에어로카노", "price": null, "desc": "공기를 넣어 부드러운 거품을 낸 아이스 아메리카노 (2026년 2월 출시)" },
-        { "name": "콜드 브루", "price": null, "desc": "차갑게 오래 우려 낸 커피" }
-      ] },
-      { "name": "논커피 · 티", "items": [
-        { "name": "제주 말차 라떼", "price": null, "desc": "말차 + 우유" },
-        { "name": "유자 민트 티", "price": null, "desc": "유자 · 민트 블렌드 티" }
-      ] },
-      { "name": "푸드", "items": [
-        { "name": "레이디핑거 티라미수 케이크", "price": null, "desc": "공부하며 곁들이기 좋은 케이크" },
-        { "name": "베이컨 시저 치킨 샌드위치", "price": null, "desc": "든든한 한 끼" }
-      ] }
+      {
+        "name": "커피",
+        "items": [
+          {
+            "name": "카페 아메리카노",
+            "price": 4700,
+            "desc": "진한 에스프레소에 물을 더한 기본 커피",
+            "model": "americano",
+            "icon": "☕"
+          },
+          {
+            "name": "카페 라떼",
+            "price": 5200,
+            "desc": "에스프레소 + 스팀 우유",
+            "model": "latte",
+            "icon": "🥛"
+          },
+          {
+            "name": "에어로카노",
+            "price": null,
+            "desc": "공기를 넣어 부드러운 거품을 낸 아이스 아메리카노 (2026년 2월 출시)",
+            "model": "aerocano",
+            "icon": "🫧"
+          },
+          {
+            "name": "콜드 브루",
+            "price": null,
+            "desc": "차갑게 오래 우려 낸 커피",
+            "model": "coldbrew",
+            "icon": "🧊"
+          }
+        ]
+      },
+      {
+        "name": "논커피 · 티",
+        "items": [
+          {
+            "name": "제주 말차 라떼",
+            "price": null,
+            "desc": "말차 + 우유",
+            "model": "matcha",
+            "icon": "🍵"
+          },
+          {
+            "name": "유자 민트 티",
+            "price": null,
+            "desc": "유자 · 민트 블렌드 티",
+            "model": "yuja",
+            "icon": "🍋"
+          }
+        ]
+      },
+      {
+        "name": "푸드",
+        "items": [
+          {
+            "name": "레이디핑거 티라미수 케이크",
+            "price": null,
+            "desc": "공부하며 곁들이기 좋은 케이크",
+            "model": "tiramisu",
+            "icon": "🍰"
+          },
+          {
+            "name": "베이컨 시저 치킨 샌드위치",
+            "price": null,
+            "desc": "든든한 한 끼",
+            "model": "sandwich",
+            "icon": "🥪"
+          }
+        ]
+      }
     ]
   }
 }
