@@ -1,16 +1,52 @@
 /* ────────────────────────────────────────────────────────────
-   실내 소리 — 매장 · 스터디 공간에 들어가면 잔잔한 백색소음 + 배경 음악
-   파일 없이 Web Audio 로 그 자리에서 만들어요 (저작권 있는 음악 없음)
-   · 카페: 멀리서 들리는 웅성거림 · 가끔 잔 부딪히는 소리 · 스팀 소리 · 로파이 느낌 전자 피아노 화음
-   · 스터디: 에어컨 같은 낮은 바람 소리 · 가끔 책장 넘기는 소리 · 사각사각 필기 · 느린 패드 화음
-   · B 키 (거리 소리 버튼)로 켜고 끌 수 있어요
+   실내 배경 음악 — 매장 · 스터디 공간에 들어가면 잔잔한 피아노 BGM
+   파일 없이 Web Audio 로 그 자리에서 연주해요 (저작권 있는 음악 없음 · 노이즈 소리 없음)
+   · 카페: 조금 경쾌한 재즈풍 화음 + 펼친 화음 + 짧은 멜로디 (76 BPM)
+   · 스터디: 느리고 조용한 피아노 펼친 화음 + 오르골 같은 높은 음 + 은은한 패드 (60 BPM)
+   · B 키로 켜고 끌 수 있어요
    ──────────────────────────────────────────────────────────── */
-const PROG = {
-  // 화음 진행 (MIDI 음 번호) — 카페: Fmaj7 · Em7 · Dm7 · Cmaj7 / 스터디: Am9 · Fmaj7 · Cmaj7 · G6
-  cafe: [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]],
-  study: [[45, 52, 55, 59], [41, 48, 52, 57], [48, 52, 55, 59], [43, 50, 52, 55]],
+// 8마디 화음 진행 (MIDI) — [베이스, 화음 음들]
+const SONG = {
+  cafe: {
+    bpm: 76,
+    bars: [
+      [41, [57, 60, 64, 67]],   // Fmaj7
+      [40, [55, 59, 62, 67]],   // Em7
+      [38, [57, 60, 62, 65]],   // Dm7
+      [43, [55, 59, 62, 65]],   // G7
+      [36, [55, 59, 64, 67]],   // Cmaj7
+      [45, [55, 60, 64, 67]],   // Am7
+      [38, [57, 60, 62, 65]],   // Dm7
+      [43, [53, 59, 62, 67]],   // G7
+    ],
+    // 멜로디 마디 (박 위치, 화음 음 번호 + 옥타브) — 같은 모양을 되풀이해서 노래처럼
+    motifs: [
+      [[0, 3, 12], [1, 2, 12], [1.5, 1, 12], [2.5, 2, 12]],
+      [[0.5, 1, 12], [1, 2, 12], [2, 3, 12], [3, 2, 12]],
+      [[0, 2, 12], [2, 1, 12], [2.5, 0, 12]],
+      [[1, 3, 12], [1.5, 2, 12], [2, 1, 12], [3, 0, 12]],
+    ],
+  },
+  study: {
+    bpm: 60,
+    bars: [
+      [45, [57, 60, 64, 71]],   // Am9
+      [41, [57, 60, 64, 67]],   // Fmaj7
+      [36, [55, 59, 64, 67]],   // Cmaj7
+      [43, [55, 59, 62, 64]],   // G6
+      [45, [57, 60, 64, 71]],
+      [38, [57, 60, 62, 65]],   // Dm7
+      [41, [57, 60, 64, 69]],   // F6
+      [40, [56, 59, 62, 64]],   // E7
+    ],
+    motifs: [
+      [[0, 3, 12], [2, 2, 12]],
+      [[1, 1, 24], [3, 2, 12]],
+      [[0, 2, 24]],
+      [[2, 3, 12], [3, 1, 24]],
+    ],
+  },
 };
-const SCALE = { cafe: [72, 74, 76, 79, 81, 84], study: [69, 72, 74, 76, 79] };
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
 export class Ambience {
@@ -26,159 +62,108 @@ export class Ambience {
     const ctx = new AC();
     this.ctx = ctx;
     this.master = ctx.createGain(); this.master.gain.value = 0;
-    // 부드러운 공간감 (짧은 잔향)
-    const verb = ctx.createConvolver();
-    const len = ctx.sampleRate * 1.8, ir = ctx.createBuffer(2, len, ctx.sampleRate);
-    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
-    verb.buffer = ir;
-    this.wet = ctx.createGain(); this.wet.gain.value = 0.28;
-    this.master.connect(ctx.destination);
-    verb.connect(this.wet).connect(this.master);
-    this.verb = verb;
-    // 소리 묶음: 바탕 소음 / 음악
-    this.bed = ctx.createGain(); this.bed.gain.value = 0; this.bed.connect(this.master);
+    // 따뜻하게: 높은 소리 살짝 깎기 + 넓은 방 울림 (잔향은 매끄럽게 줄어드는 응답)
+    const tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 3800; tone.Q.value = 0.3;
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 3;
     this.music = ctx.createGain(); this.music.gain.value = 0;
-    const mlp = ctx.createBiquadFilter(); mlp.type = 'lowpass'; mlp.frequency.value = 2600;
-    this.music.connect(mlp); mlp.connect(this.master); mlp.connect(verb);
-    // 노이즈 버퍼 (분홍 · 갈색)
-    const n = ctx.sampleRate * 4;
-    const pink = ctx.createBuffer(1, n, ctx.sampleRate), brown = ctx.createBuffer(1, n, ctx.sampleRate);
-    const p = pink.getChannelData(0), b = brown.getChannelData(0);
-    let b0 = 0, b1 = 0, b2 = 0, last = 0;
-    for (let i = 0; i < n; i++) {
-      const w = Math.random() * 2 - 1;
-      b0 = 0.997 * b0 + w * 0.029591; b1 = 0.985 * b1 + w * 0.032534; b2 = 0.95 * b2 + w * 0.048056;
-      p[i] = (b0 + b1 + b2 + w * 0.1848) * 0.25;
-      last = (last + 0.02 * w) / 1.02; b[i] = last * 3.5;
+    this.music.connect(tone); tone.connect(comp); comp.connect(this.master);
+    const verb = ctx.createConvolver();
+    const len = ctx.sampleRate * 2.4, ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = ir.getChannelData(c);
+      let lp = 0;
+      for (let i = 0; i < len; i++) { lp = lp * 0.82 + (Math.random() * 2 - 1) * 0.18; d[i] = lp * Math.pow(1 - i / len, 2.6); }
     }
-    // 앞뒤를 살짝 겹쳐 이음매 없애기
-    for (const d of [p, b]) for (let i = 0; i < 2000; i++) { const k = i / 2000; d[n - 2000 + i] = d[n - 2000 + i] * (1 - k) + d[i] * k; }
-    this.pink = pink; this.brown = brown;
-    this.layers = {};
+    verb.buffer = ir;
+    const wet = ctx.createGain(); wet.gain.value = 0.5;
+    tone.connect(verb); verb.connect(wet).connect(this.master);
+    this.master.connect(ctx.destination);
     return true;
-  }
-  loop(buf, { type = 'lowpass', freq = 800, q = 0.7, gain = 0.2, rate = 1 } = {}) {
-    const ctx = this.ctx;
-    const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate;
-    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
-    const g = ctx.createGain(); g.gain.value = gain;
-    s.connect(f).connect(g).connect(this.bed);
-    s.start();
-    return { s, f, g };
   }
   // kind: 'cafe' | 'study' | null(끔)
   set(kind) {
     if (kind === this.kind) return;
     if (!this.init()) return;
     const ctx = this.ctx, t = ctx.currentTime;
-    this.ctx.resume();
-    // 이전 바탕 소음 정리
-    for (const L of Object.values(this.layers)) { L.g.gain.setTargetAtTime(0, t, 0.5); L.s.stop(t + 3); L.lfo?.stop(t + 3); }
-    this.layers = {};
+    ctx.resume();
     this.kind = kind;
     clearInterval(this.timer);
-    if (!kind) { this.master.gain.setTargetAtTime(0, t, 0.6); return; }
-    if (kind === 'cafe') {
-      this.layers.room = this.loop(this.pink, { freq: 900, gain: 0.16 });
-      const chat = this.loop(this.pink, { type: 'bandpass', freq: 650, q: 0.9, gain: 0.22, rate: 0.9 });
-      // 웅성거림: 크기를 천천히 흔들기
-      const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.23; lg.gain.value = 0.08;
-      lfo.connect(lg).connect(chat.g.gain); lfo.start(); chat.lfo = lfo;
-      this.layers.chat = chat;
-    } else {
-      this.layers.air = this.loop(this.brown, { freq: 260, gain: 0.5 });
-      this.layers.hiss = this.loop(this.pink, { freq: 1600, gain: 0.05 });
-    }
-    this.bed.gain.setTargetAtTime(1, t, 0.8);
-    this.music.gain.setTargetAtTime(kind === 'cafe' ? 0.16 : 0.12, t, 1.5);
-    this.master.gain.setTargetAtTime(this.muted ? 0 : 0.6, t, 0.8);
-    // 음악 · 효과음 예약 (조금 앞서서 미리 예약)
-    this.beat = kind === 'cafe' ? 60 / 72 : 60 / 56;       // 한 박 (초)
-    this.next = t + 0.3;
+    if (!kind) { this.master.gain.setTargetAtTime(0, t, 0.6); this.music.gain.setTargetAtTime(0, t, 0.6); return; }
+    this.song = SONG[kind];
+    this.beat = 60 / this.song.bpm;
+    this.music.gain.cancelScheduledValues(t);
+    this.music.gain.setTargetAtTime(kind === 'cafe' ? 0.55 : 0.5, t, 1.2);
+    this.master.gain.setTargetAtTime(this.muted ? 0 : 1.1, t, 0.8);
+    this.next = t + 0.4;
     this.bar = 0;
-    this.timer = setInterval(() => this.schedule(), 250);
+    this.timer = setInterval(() => this.schedule(), 200);
   }
   mute(m) {
     this.muted = m;
-    if (this.ctx) this.master.gain.setTargetAtTime(m || !this.kind ? 0 : 0.6, this.ctx.currentTime, 0.3);
+    if (this.ctx) this.master.gain.setTargetAtTime(m || !this.kind ? 0 : 1.1, this.ctx.currentTime, 0.3);
   }
 
   schedule() {
     const ctx = this.ctx;
     if (!this.kind || ctx.state !== 'running') return;
-    while (this.next < ctx.currentTime + 1.2) {
-      const t = this.next, k = this.kind;
-      const chord = PROG[k][this.bar % 4];
-      const barLen = this.beat * 4;
-      if (k === 'cafe') {
-        // 전자 피아노 화음: 1박 · 3박 반에 살짝 어긋나게
-        chord.forEach((m, i) => { this.keys(hz(m), t + i * 0.018, barLen * 0.55, 0.05); this.keys(hz(m), t + this.beat * 2.5 + i * 0.02, barLen * 0.35, 0.032); });
-        this.keys(hz(chord[0] - 12), t, barLen * 0.9, 0.07);                                        // 베이스
-        // 멜로디 몇 음
-        for (let b = 0; b < 4; b++) if (Math.random() < 0.45) { const s = SCALE.cafe; this.keys(hz(s[(Math.random() * s.length) | 0]), t + b * this.beat + (Math.random() < 0.5 ? 0 : this.beat / 2), this.beat * 1.2, 0.035); }
-        // 부드러운 브러시 박자
-        for (let b = 0; b < 8; b++) this.brush(t + b * this.beat / 2, b % 2 ? 0.012 : 0.02);
-        if (Math.random() < 0.35) this.clink(t + Math.random() * barLen);
-        if (Math.random() < 0.08) this.steam(t + Math.random() * barLen);
+    const S = this.song, b = this.beat;
+    while (this.next < ctx.currentTime + 1.5) {
+      const t = this.next;
+      const [bass, ch] = S.bars[this.bar % S.bars.length];
+      const human = () => (Math.random() - 0.5) * 0.02;        // 사람이 치는 것처럼 살짝 어긋나게
+      if (this.kind === 'cafe') {
+        // 왼손: 베이스 (1박 · 3박)
+        this.piano(hz(bass), t + human(), b * 1.8, 0.2);
+        this.piano(hz(bass + 7), t + b * 2 + human(), b * 1.6, 0.13);
+        // 오른손: 화음을 2박 · 4박 뒤에 가볍게 (스윙 느낌)
+        for (const beat of [1.5, 3.5]) ch.forEach((m, i) => this.piano(hz(m), t + beat * b + i * 0.012 + human(), b * 0.9, 0.07));
+        // 마디 처음엔 화음을 펼쳐서
+        ch.forEach((m, i) => this.piano(hz(m), t + i * b * 0.25 + human(), b * 1.6, 0.06));
+        // 멜로디 (2마디마다 모양을 바꿔 되풀이)
+        if (this.bar % 8 < 6) for (const [pos, idx, oct] of S.motifs[(this.bar >> 1) % S.motifs.length]) this.piano(hz(ch[idx] + oct), t + pos * b + human(), b * 1.2, 0.1);
       } else {
-        chord.forEach((m, i) => this.pad(hz(m), t + i * 0.05, barLen * 1.05, 0.045));
-        if (Math.random() < 0.6) { const s = SCALE.study; this.bell(hz(s[(Math.random() * s.length) | 0]), t + this.beat * ((Math.random() * 4) | 0), 0.03); }
-        if (Math.random() < 0.3) this.page(t + Math.random() * barLen);
-        if (Math.random() < 0.45) this.scribble(t + Math.random() * barLen);
+        // 느린 펼친 화음 (8분음표) + 은은한 패드
+        this.piano(hz(bass), t + human(), b * 3.6, 0.16);
+        const arp = [ch[0], ch[1], ch[2], ch[3], ch[2] + 12, ch[3], ch[2], ch[1]];
+        arp.forEach((m, i) => this.piano(hz(m), t + i * b * 0.5 + human(), b * 1.8, 0.055 + (i === 0 ? 0.02 : 0)));
+        ch.slice(0, 3).forEach((m) => this.pad(hz(m), t, b * 4.2, 0.012));
+        // 오르골 같은 높은 음 (가끔)
+        if (this.bar % 2 === 0) for (const [pos, idx, oct] of S.motifs[(this.bar >> 1) % S.motifs.length]) this.bell(hz(ch[idx] + oct), t + pos * b + human(), 0.045);
       }
-      this.next += barLen;
+      this.next += b * 4;
       this.bar++;
     }
   }
-  env(g, t, a, d, peak) {
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(peak, t + a);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
-  }
-  // 전자 피아노 비슷한 음 (사인 + 살짝 높은 배음)
-  keys(f, t, dur, v) {
+  // 피아노 비슷한 소리: 배음마다 다른 속도로 사라짐 (높은 배음일수록 빨리)
+  piano(f, t, dur, v) {
     const ctx = this.ctx;
-    const g = ctx.createGain(); g.connect(this.music);
-    for (const [mul, amp, type] of [[1, 1, 'sine'], [2, 0.25, 'sine'], [3.01, 0.08, 'triangle']]) {
-      const o = ctx.createOscillator(); o.type = type; o.frequency.value = f * mul; o.detune.value = (Math.random() - 0.5) * 8;
-      const og = ctx.createGain(); og.gain.value = amp; o.connect(og).connect(g); o.start(t); o.stop(t + dur + 0.1);
+    const out = ctx.createGain(); out.gain.value = v; out.connect(this.music);
+    for (const [k, amp] of [[1, 1], [2, 0.42], [3, 0.16], [4, 0.08], [5, 0.04]]) {
+      if (f * k > 6000) break;
+      const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f * k; o.detune.value = (Math.random() - 0.5) * 4;
+      const g = ctx.createGain();
+      const dec = Math.max(0.25, (dur * 2.2) / k);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(amp, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(amp * 0.35, t + 0.12);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dec);
+      o.connect(g).connect(out); o.start(t); o.stop(t + dec + 0.05);
     }
-    this.env(g, t, 0.012, dur, v);
+  }
+  bell(f, t, v) {
+    const ctx = this.ctx;
+    const out = ctx.createGain(); out.gain.value = v; out.connect(this.music);
+    for (const [k, amp, d] of [[1, 1, 2.8], [2.01, 0.3, 1.2], [3.98, 0.12, 0.6]]) {
+      const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f * k;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g).connect(out); o.start(t); o.stop(t + d + 0.05);
+    }
   }
   pad(f, t, dur, v) {
     const ctx = this.ctx;
     const g = ctx.createGain(); g.connect(this.music);
-    for (const det of [-7, 7]) { const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = f; o.detune.value = det; o.connect(g); o.start(t); o.stop(t + dur + 0.2); }
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + dur * 0.35); g.gain.linearRampToValueAtTime(0, t + dur + 0.15);
+    for (const det of [-5, 5]) { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f; o.detune.value = det; o.connect(g); o.start(t); o.stop(t + dur + 0.3); }
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + dur * 0.4); g.gain.linearRampToValueAtTime(0, t + dur + 0.25);
   }
-  bell(f, t, v) {
-    const ctx = this.ctx;
-    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
-    const g = ctx.createGain(); o.connect(g).connect(this.music); o.start(t); o.stop(t + 2.6);
-    this.env(g, t, 0.01, 2.5, v);
-  }
-  noiseHit(t, { type = 'bandpass', freq = 3000, q = 1, dur = 0.08, v = 0.05, dest = this.bed, buf = this.pink }) {
-    const ctx = this.ctx;
-    const s = ctx.createBufferSource(); s.buffer = buf; s.playbackRate.value = 1.5;
-    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
-    const g = ctx.createGain(); s.connect(f).connect(g).connect(dest);
-    s.start(t, Math.random() * 3); s.stop(t + dur + 0.05);
-    this.env(g, t, 0.004, dur, v);
-  }
-  brush(t, v) { this.noiseHit(t, { type: 'highpass', freq: 5000, dur: 0.07, v, dest: this.music }); }
-  clink(t) {
-    const ctx = this.ctx;
-    const f = 2600 + Math.random() * 1800;
-    for (const [mul, amp] of [[1, 1], [2.76, 0.4]]) {
-      const o = ctx.createOscillator(); o.frequency.value = f * mul;
-      const g = ctx.createGain(); o.connect(g).connect(this.bed); g.connect(this.verb);
-      o.start(t); o.stop(t + 0.6); this.env(g, t, 0.002, 0.45, 0.012 * amp);
-    }
-  }
-  steam(t) { this.noiseHit(t, { type: 'highpass', freq: 3500, dur: 2.2, v: 0.025 }); }
-  page(t) {
-    this.noiseHit(t, { type: 'bandpass', freq: 2200, q: 0.6, dur: 0.18, v: 0.05 });
-    this.noiseHit(t + 0.12, { type: 'bandpass', freq: 1500, q: 0.5, dur: 0.25, v: 0.035 });
-  }
-  scribble(t) { for (let i = 0; i < 6; i++) this.noiseHit(t + i * 0.09 + Math.random() * 0.03, { type: 'bandpass', freq: 4200 + Math.random() * 1500, q: 2, dur: 0.05, v: 0.018 }); }
 }

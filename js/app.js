@@ -1209,7 +1209,7 @@ function toggleRoom(id) {
 }
 function onRoom(id, inside) {
   document.body.classList.toggle('inroom', inside);
-  // 잔잔한 백색소음 + 배경 음악 (카페 / 스터디)
+  // 잔잔한 피아노 배경 음악 (카페 / 스터디)
   ambience.set(inside ? (id === 7 ? 'cafe' : 'study') : null);
   if (sound.on) sound.master?.gain.setTargetAtTime(inside ? 0.08 : 0.5, sound.ctx.currentTime, 0.5);   // 거리 소리는 작게
   cafePanel.id = inside ? id : null;
@@ -1307,7 +1307,7 @@ function toggleSound() {
   // 매장 · 스터디 공간 안에서는 잔잔한 소리 · 음악을 켜고 끔
   if (map?.walking && map.walker.room) {
     ambience.mute(!ambience.muted);
-    toast(ambience.muted ? '🔈 실내 소리 · 음악 꺼짐 (B 로 다시 켜기)' : '🎵 실내 소리 · 음악 켜짐');
+    toast(ambience.muted ? '🔈 배경 음악 꺼짐 (B 로 다시 켜기)' : '🎵 배경 음악 켜짐');
     return;
   }
   const on = sound.toggle();
