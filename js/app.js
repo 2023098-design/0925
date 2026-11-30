@@ -939,7 +939,7 @@ async function toggleWalk(on, opts = {}) {
     if (!m) return;
     toast('🚶 캐릭터를 불러오는 중…');
     avatarOf = (await import('./walker.js')).avatarURL;
-    const w = await m.ensureWalker({ onFrame: walkFrame, onArrive, onStamp, onShop, onRoom, onStep: (run, surf) => sound.step(run, surf) });
+    const w = await m.ensureWalker({ onFrame: walkFrame, onArrive, onStamp, onShop, onRoom, onAutoRoom: (id) => toggleRoom(id), onStep: (run, surf) => sound.step(run, surf) });
     const at = opts.at ? m.pins.get(opts.at)?.anchor : null;
     w.enter({ at: at ? w.freeNear(at.x + 25, at.z + 25, 90) : null, target: opts.target });
     if (!opts.keepSheet) closeSheet();
@@ -1093,10 +1093,11 @@ function walkFrame(w) {
   }
 }
 // 실내 들어가기 · 나오기 (가게 문 앞에서 I) — 잠깐 어두워졌다가 밝아짐
-function toggleRoom() {
+function toggleRoom(id) {
   const w = map?.walker;
   if (!map?.walking || toggleRoom.busy) return;
-  if (!w.room && !w.canEnter()) {
+  id = id || w.arrived;
+  if (!w.room && !w.canEnter(id)) {
     if (w.arrived) toast('이 공간은 아직 실내가 없어요');
     return;
   }
@@ -1104,7 +1105,7 @@ function toggleRoom() {
   const fade = $('#roomFade');
   fade.classList.add('on');
   setTimeout(() => {
-    if (w.room) w.leaveRoom(); else w.enterRoom();
+    if (w.room) w.leaveRoom(); else w.enterRoom(id);
     held.clear();
     requestAnimationFrame(() => fade.classList.remove('on'));
     toggleRoom.busy = false;
@@ -1115,7 +1116,7 @@ function onRoom(id, inside) {
   if (inside) {
     openGuide(false);
     pop('☕', `${placeName(id)} 안으로`);
-    toast('☕ 매장 안이에요 — 걸어서 둘러보고, 입구 문으로 걸어 나가거나 I 를 누르면 밖으로 나가요');
+    toast('☕ 매장에 들어왔어요 — 걸어서 둘러보고, 입구 문으로 걸어 나가거나 I 를 누르면 밖으로 나가요');
   } else pop('🚪', '밖으로 나왔어요');
   // 걸어 나오면 페이드 없이 바뀌므로 짧게 깜빡
   const fade = $('#roomFade');

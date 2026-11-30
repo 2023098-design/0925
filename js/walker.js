@@ -5,7 +5,7 @@
    · 건물 · 하천 충돌 (1m 격자) + 가로등 · 전봇대 · 가로수 · 주차된 차 충돌 (js/city.js)
    · 나침반 · 미니맵(충돌 격자로 그림) · 지금 걷는 길 이름 · 가게 도감 · 공간 스탬프
    · 길 안내 (격자 A* → 발자국 점) + 자동 걷기 (N)
-   · 실내 (I) — 실내가 있는 가게 문 앞에서 들어가기 · 문으로 걸어 나오면 밖으로 (js/interior.js)
+   · 실내 — 실내가 있는 가게 문 앞에 도착하면 자동으로 들어감 · 문으로 걸어 나오거나 I 로 밖으로 (js/interior.js)
    입력은 키보드 · 마우스 · 브라우저 손 제스처 · TouchDesigner 가 같은 setInput/turn 을 씁니다.
    ──────────────────────────────────────────────────────────── */
 import * as THREE from 'three';
@@ -651,6 +651,15 @@ export class Walker {
       this.cb.onArrive?.(arrived);
       if (arrived && arrived === this.target) { this.auto = false; this.map.showGuide?.(null); }
       if (arrived && !this.stamps.has(arrived)) { this.stamps.add(arrived); LS.set('gbk_stamps', [...this.stamps]); this.cb.onStamp?.(arrived, this.stamps.size); }
+    }
+    // 실내가 있는 가게 문 앞에 도착하면 자동으로 들어감
+    // 나온 뒤에는 문에서 조금(11m) 떨어졌다가 다시 와야 또 들어감 — 나오자마자 다시 들어가지 않게
+    if (!this.room) {
+      if (this.roomArmed === false && (nd > ARRIVE_DOOR + 2 || !hasInterior(near))) this.roomArmed = true;
+      if (this.roomArmed !== false && nd < ARRIVE_DOOR && this.canEnter(near)) {
+        this.roomArmed = false;
+        if (this.cb.onAutoRoom) this.cb.onAutoRoom(near); else this.enterRoom(near);
+      }
     }
     // 길 이름 · 가게 (0.25초마다)
     if (!this.room && time - (this.lastScan || 0) > 0.25) {
