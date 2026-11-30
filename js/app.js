@@ -11,6 +11,8 @@ import { TIME_PRESETS, sunPosition } from './sun.js';
 import { StreetSound } from './sound.js';
 import { Ambience } from './ambience.js';
 
+const isEmbeddedMap = new URLSearchParams(location.search).get('embed') === '1';
+
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 저장 불가 환경 */ } },
@@ -540,6 +542,7 @@ async function ensureMap() {
   return mapLoading;
 }
 async function setMode(mode, { push = true } = {}) {
+  if (isEmbeddedMap) mode = 'map';
   if (mode === state.mode) return;
   state.mode = mode;
   document.body.classList.toggle('mode-map', mode === 'map');
@@ -1395,7 +1398,7 @@ function toggleSound() {
 /* ── 라우팅 ─────────────────────────────────────────────── */
 function route() {
   const h = location.hash || '#/';
-  const isMap = h.startsWith('#/map');
+  const isMap = isEmbeddedMap || h.startsWith('#/map');
   const m = h.match(/place\/(\d+)/);
   setMode(isMap ? 'map' : 'web', { push: false });
   if (m && !state.loading && !state.error) openPlace(+m[1], { push: false });

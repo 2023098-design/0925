@@ -15,8 +15,18 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<script>
+// 사이트 안에 삽입될 때는 바깥 사이트의 헤더 하나만 사용
+if (new URLSearchParams(location.search).get('embed') === '1') {
+  document.documentElement.classList.add('embed-mode');
+}
+</script>
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/web.css">
+<style>
+  html.embed-mode { --top: 0px; }
+  html.embed-mode .site-header { display: none !important; }
+</style>
 <script type="importmap">
 { "imports": {
   "three": "./js/vendor/three/build/three.module.min.js",
