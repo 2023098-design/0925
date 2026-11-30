@@ -144,33 +144,25 @@ function stateOf(visible) {
   return 'list';
 }
 
-/* ── 카드 한 장 ─────────────────────────────────────────── */
-function photoHTML(place, cls = '') {
-  if (!place.photo) return `<div class="noimg ${cls}"><span>${catOf(place).e}</span>사진 준비 중</div>`;
-  return `<img src="${esc(place.photo)}" alt="${esc(place.name)} 주변 3D 맵 렌더" loading="lazy" onerror="this.outerHTML='<div class=&quot;noimg&quot;><span>📷</span>사진을 불러오지 못했어요</div>'">`;
+/* ── 카드 한 장 (「캠퍼스 공간 리뷰」 디자인) ─────────────────
+   photo 가 null 이면 깨진 이미지 대신 "이미지 준비 중", avg 가 null 이면 "아직 리뷰가 없어요". */
+function photoHTML(place, cls = 'thumb') {
+  if (!place.photo) return `<div class="noimg ${cls}">이미지 준비 중</div>`;
+  return `<img class="${cls}" src="${esc(place.photo)}" alt="${esc(place.name)} 사진" loading="lazy" onerror="this.outerHTML='<div class=&quot;noimg ${cls}&quot;>이미지 준비 중</div>'">`;
 }
 function ratingHTML(avg, count) {
-  if (avg === null) return '<span class="rating none">아직 리뷰가 없어요</span>';
-  return `<span class="rating"><span class="star">★</span>${avg.toFixed(1)}</span>`;
+  if (avg === null) return '아직 리뷰가 없어요';
+  return `<span class="metaRating">평점 ${avg.toFixed(1)}</span> · 리뷰 ${count}개`;
 }
-function cardHTML(place, i = 0) {
+function cardHTML(place) {
   const { count, avg } = statsOf(place);
-  const cat = catOf(place);
-  const oi = openInfo(place.hours);
-  const fav = state.favs.includes(place.id);
   return `
-    <li class="card" tabindex="0" data-id="${place.id}" style="--i:${i}" aria-label="${esc(place.name)} 상세 보기">
-      <div class="thumb">
-        ${photoHTML(place)}
-        <span class="badge" style="--c:${cat.c}"><i></i>${esc(place.category)}</span>
-        <span class="open-pill ${oi.open ? 'on' : ''}">${oi.known ? (oi.open ? (oi.label === '24시간 운영' ? '24시간' : '영업 중') : '영업 종료') : '시간 정보 없음'}</span>
-        <button class="fav" data-fav="${place.id}" aria-pressed="${fav}" aria-label="${fav ? '저장 해제' : '저장하기'}">${fav ? '♥' : '♡'}</button>
-      </div>
+    <li class="card" tabindex="0" data-id="${place.id}" aria-label="${esc(place.name)} 상세 보기">
+      ${photoHTML(place)}
       <div class="body">
         <p class="name">${esc(place.name)}</p>
-        <p class="addr">${esc(place.address.replace('서울 성북구 ', ''))}</p>
-        <div class="tags">${place.tags.map((t) => `<span class="tag ${state.tags.includes(t) ? 'hit' : ''}">${esc(t)}</span>`).join('')}</div>
-        <div class="meta">${ratingHTML(avg, count)}<span class="rcount">리뷰 ${count}개</span></div>
+        <p class="meta">${ratingHTML(avg, count)}</p>
+        <div class="tags">${place.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>
       </div>
     </li>`;
 }
@@ -181,33 +173,29 @@ function render() {
   const view = stateOf(visible);
 
   if (view === 'loading') {
-    app.innerHTML = `<ul class="grid" aria-busy="true">${Array.from({ length: 6 }, () => '<li class="skel"><div class="a"></div><div class="b"></div><div class="c"></div></li>').join('')}</ul>`;
+    app.innerHTML = '<div class="rstate">불러오는 중…</div>';
     return;
   }
   if (view === 'error') {
-    app.innerHTML = `<div class="state"><span class="big">🌧</span>
+    app.innerHTML = `<div class="rstate">
         <strong>공간을 불러오지 못했어요</strong>
         잠시 후 다시 시도해 주세요
-        <div style="margin-top:12px"><button class="btn sm primary" id="retry">다시 시도</button></div>
+        <div><button type="button" id="retry">다시 시도</button></div>
       </div>`;
     $('#retry').onclick = () => load();
     return;
   }
   if (view === 'empty') {
-    const filtered = state.places.length > 0;
-    app.innerHTML = filtered
-      ? `<div class="state"><span class="big">🔍</span><strong>조건에 맞는 공간이 없어요</strong>검색어나 필터를 바꿔 보세요
-           <div style="margin-top:12px"><button class="btn sm" id="clearAll">필터 모두 지우기</button></div></div>`
-      : `<div class="state"><span class="big">🪑</span><strong>등록된 공간이 없습니다</strong></div>`;
-    const c = $('#clearAll');
-    if (c) c.onclick = clearFilters;
+    const searching = state.keyword.trim() !== '' || state.onlyQuiet;
+    app.innerHTML = searching
+      ? '<div class="rstate"><strong>찾는 공간이 없어요</strong>검색어를 지우거나 체크를 꺼 보세요</div>'
+      : '<div class="rstate"><strong>아직 등록된 공간이 없어요</strong>잠시 후 다시 들러 주세요</div>';
     syncMapDim(visible);
     return;
   }
 
-  const activeTags = state.tags.map((t) => `<button data-untag="${esc(t)}" aria-label="${esc(t)} 해제">${esc(t)} ✕</button>`).join('');
   app.innerHTML =
-    `<div class="count">전체 <b>${state.places.length}</b>개 중 <b>${visible.length}</b>개 표시 <span class="active-tags">${activeTags}</span></div>
+    `<p class="count">전체 ${state.places.length}개 중 ${visible.length}개 표시</p>
      <ul class="grid">${visible.map(cardHTML).join('')}</ul>`;
   syncMapDim(visible);
 }
@@ -349,34 +337,35 @@ function renderSheet() {
   const g = state.geo?.places.find((x) => x.id === place.id) || {};
   const oi = openInfo(place.hours);
   const reviews = state.reviews.filter((r) => r.placeId === place.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id);
-  const max = Math.max(1, ...s.dist);
-  const cat = catOf(place);
   const fav = state.favs.includes(place.id);
+  const ratingText = s.avg === null ? '아직 리뷰가 없어요' : `평점 ${s.avg.toFixed(1)} · 리뷰 ${s.count}개`;
   sheetBody.innerHTML = `
-    <div class="cover">${photoHTML(place)}<span class="badge" style="--c:${cat.c}"><i></i>${esc(place.category)}</span></div>
-    <div class="inner">
+    <div class="detail">
+      <button type="button" class="backBtn" data-back>← 목록</button>
+      ${photoHTML(place, 'detailPhoto')}
       <h2>${esc(place.name)}</h2>
-      <div class="tags">${place.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>
-      <div class="score">
-        <div class="num">${s.avg === null ? '–' : s.avg.toFixed(1)}<small>${s.avg === null ? '평점 없음' : `리뷰 ${s.count}개`}</small></div>
-        <div class="bars">${[5, 4, 3, 2, 1].map((n) => `<div><b>${n}</b><span><i style="width:${(s.dist[n - 1] / max) * 100}%"></i></span><em>${s.dist[n - 1]}</em></div>`).join('')}</div>
+      <p class="rmeta">${esc(place.category)} · ${ratingText}</p>
+      <div class="dActions">
+        <button type="button" class="dbtn" data-fly="${place.id}">🧊 3D 맵에서 보기</button>
+        <button type="button" class="dbtn" data-walkto="${place.id}">🚶 여기로 걸어가기</button>
+        ${g.naver ? `<a class="dbtn" href="${esc(g.naver)}" target="_blank" rel="noopener">🗺 네이버지도</a>` : ''}
+        <button type="button" class="dbtn" data-fav="${place.id}" aria-pressed="${fav}">${fav ? '♥ 북마크됨' : '♡ 북마크'}</button>
       </div>
-      <div class="info-rows">
-        <div><span>📍</span><span>${esc(place.address)}${g.floor ? '' : ''}</span><button class="copy" data-copy="${esc(place.address)}">복사</button></div>
-        <div><span>🕒</span><span class="${oi.known ? '' : 'muted'}">${esc(oi.label)} ${oi.known ? (oi.open ? '· <b style="color:#1db36b">영업 중</b>' : '· 영업 종료') : ''}</span><span></span></div>
-        ${g.floor ? `<div><span>🏢</span><span>${esc(g.floor)}</span><span></span></div>` : ''}
-        ${walkInfo(place.id)}
-      </div>
-      <div class="actions">
-        <button class="btn" data-fly="${place.id}">🧊 3D 지도에서 보기</button>
-        ${g.naver ? `<a class="btn" href="${esc(g.naver)}" target="_blank" rel="noopener">🗺 네이버지도</a>` : '<span></span>'}
-        <button class="btn" data-walkto="${place.id}">🚶 여기로 걸어가기</button>
-        <button class="btn" data-fav="${place.id}" aria-pressed="${fav}">${fav ? '♥ 저장됨' : '♡ 저장하기'}</button>
-        <button class="btn primary" data-write="${place.id}">✍️ 리뷰 쓰기</button>
-      </div>
-      ${state.writing ? writeHTML(place) : ''}
-      <div class="reviews-head"><h3>리뷰 ${reviews.length}</h3><span class="note">기본 리뷰는 시연용 예시예요</span></div>
-      ${reviews.length ? reviews.map(reviewHTML).join('') : '<div class="state" style="padding:36px 16px;margin:0"><span class="big">📝</span><strong>아직 작성된 리뷰가 없습니다</strong>첫 번째 리뷰를 남겨 주세요</div>'}
+      <nav class="detailTabs" aria-label="상세 정보"><button type="button" data-jump="detailInfo">정보</button><button type="button" data-jump="detailReviews">리뷰</button></nav>
+      <section id="detailInfo" aria-label="공간 정보">
+        <dl class="detailInfo">
+          <dt>주소</dt><dd>${esc(place.address)}<button type="button" class="copy" data-copy="${esc(place.address)}">복사</button></dd>
+          <dt>운영 시간</dt><dd class="${oi.known ? '' : 'muted'}">${oi.known ? `${esc(oi.label)} · ${oi.open ? '<b style="color:#16a34a">영업 중</b>' : '영업 종료'}` : '운영 시간 정보가 없어요'}</dd>
+          ${g.floor ? `<dt>층</dt><dd>${esc(g.floor)}</dd>` : ''}
+          ${walkInfo(place.id)}
+          <dt>태그</dt><dd class="rtags">${place.tags.map((t) => `<span class="rtag">${esc(t)}</span>`).join('')}</dd>
+        </dl>
+      </section>
+      <section id="detailReviews"><h3>리뷰 ${reviews.length}개</h3>
+        ${reviews.length ? reviews.map(reviewHTML).join('') : '<p class="rnote">아직 리뷰가 없어요</p>'}
+        ${state.writing ? writeHTML(place) : `<p class="rnote">${state.user ? '' : '로그인하면 리뷰를 남길 수 있어요. '}<button type="button" class="dbtn primary" data-write="${place.id}">✍️ 리뷰 쓰기</button></p>`}
+        <p class="rnote" style="font-size:12px;color:var(--r-muted)">기본 리뷰는 서비스 시연용 예시 리뷰예요.</p>
+      </section>
     </div>`;
   const ta = $('#reviewText', sheetBody);
   if (ta) ta.focus({ preventScroll: false });
@@ -385,14 +374,11 @@ function reviewHTML(r) {
   const name = userName(r.userId);
   const gone = name === null || name === undefined;
   const mine = typeof r.userId === 'string';
-  return `<article class="review">
-    <header>
-      <span class="avatar ${gone ? 'gone' : ''}">${gone ? '?' : esc(name.slice(0, 1))}</span>
-      <div><div class="who ${gone ? 'gone' : ''}">${gone ? '탈퇴한 사용자' : esc(name)}${mine ? '<span class="mine">내 리뷰</span>' : '<span class="sample">예시</span>'}</div><div class="when">${esc(r.createdAt)}</div></div>
-      <span class="stars" aria-label="${r.rating}점">${stars(r.rating)}</span>
-    </header>
-    <p>${esc(r.content)}</p>
-    ${r.tags.length ? `<div class="tags">${r.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
+  return `<article class="reviewItem">
+    <strong class="${gone ? 'gone' : ''}">${gone ? '탈퇴한 사용자' : esc(name)}</strong>${mine ? '<span class="mine">내 리뷰</span>' : '<span class="sample">예시</span>'}
+    <p class="rmeta">평점 ${r.rating} · ${esc(r.createdAt)}</p>
+    <p class="rtext">${esc(r.content)}</p>
+    ${r.tags.length ? `<div class="rtags">${r.tags.map((t) => `<span class="rtag">${esc(t)}</span>`).join('')}</div>` : ''}
   </article>`;
 }
 function writeHTML(place) {
@@ -427,7 +413,49 @@ function submitReview(form) {
 
 /* ── 로그인 ─────────────────────────────────────────────── */
 function syncLogin() {
-  $('#btnLogin').textContent = state.user ? `👤 ${state.user.nickname}` : '로그인';
+  $('#btnLogin').textContent = state.user ? `${state.user.nickname} · 로그아웃` : '로그인';
+  $('#profileButton').classList.toggle('loggedIn', !!state.user);
+  renderProfile();
+}
+
+/* ── 프로필 패널 (북마크) ───────────────────────────────── */
+function renderProfile() {
+  $('#panelUser').innerHTML = state.user
+    ? `<strong>${esc(state.user.nickname)}님</strong><span>이 브라우저에 로그인되어 있어요</span>`
+    : '<strong>로그인하지 않았어요</strong><span>로그인 버튼을 눌러 닉네임으로 로그인하세요</span>';
+  const saved = state.favs.map((id) => state.places.find((p) => p.id === id)).filter(Boolean);
+  $('#panelBookmark').innerHTML = saved.length
+    ? `<ul class="bmList">${saved.map((p) => `<li data-open="${p.id}" tabindex="0">${photoHTML(p, 'bmPhoto')}<span><b>${esc(p.name)}</b><small>${esc(p.category)} · ${ratingHTML(statsOf(p).avg, statsOf(p).count).replace(/<[^>]+>/g, '')}</small></span></li>`).join('')}</ul>`
+    : '<div class="rstate" style="padding:40px 16px"><strong>아직 북마크한 공간이 없어요</strong>공간 상세에서 ♡ 북마크를 눌러 보세요</div>';
+}
+function setPanel(open) {
+  document.body.classList.toggle('panelOpen', open);
+  $('#profilePanel').inert = !open;
+  $('#profileButton').setAttribute('aria-expanded', open);
+  if (open) { renderProfile(); $('#panelClose').focus(); }
+}
+
+/* ── 정렬 드롭다운 (숨긴 select 와 같이 움직임) ───────────── */
+function buildSortMenu() {
+  const sel = $('#sort'), box = $('#sortBox'), btn = $('#sortButton'), menu = $('#sortMenu');
+  const opts = [...sel.options];
+  let active = 0;
+  const paint = () => {
+    btn.textContent = sel.selectedOptions[0].textContent;
+    menu.innerHTML = opts.map((o, i) => `<div role="option" id="sortOpt${i}" data-value="${o.value}" aria-selected="${o.value === sel.value}" class="${i === active ? 'active' : ''}">${o.textContent}</div>`).join('');
+    menu.setAttribute('aria-activedescendant', `sortOpt${active}`);
+  };
+  const open = (on) => { box.classList.toggle('open', on); btn.setAttribute('aria-expanded', on); if (on) { active = sel.selectedIndex; paint(); menu.focus(); } };
+  const choose = (v) => { sel.value = v; sel.dispatchEvent(new Event('change')); paint(); open(false); btn.focus(); };
+  btn.addEventListener('click', () => open(!box.classList.contains('open')));
+  menu.addEventListener('click', (e) => { const o = e.target.closest('[role=option]'); if (o) choose(o.dataset.value); });
+  menu.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); active = (active + (e.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length; paint(); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(opts[active].value); }
+    else if (e.key === 'Escape') { e.stopPropagation(); open(false); btn.focus(); }
+  });
+  document.addEventListener('click', (e) => { if (!box.contains(e.target)) open(false); });
+  paint();
 }
 function openLogin(after) {
   const dlg = $('#loginDlg');
@@ -464,7 +492,8 @@ function toggleFav(id) {
   const i = state.favs.indexOf(id);
   if (i >= 0) state.favs.splice(i, 1); else state.favs.push(id);
   LS.set('gbk_favs', state.favs);
-  toast(i >= 0 ? '저장을 해제했어요' : '♥ 저장했어요');
+  toast(i >= 0 ? '북마크를 해제했어요' : '♥ 북마크했어요');
+  renderProfile();
   render();
   if (state.selectedId === id) renderSheet();
 }
@@ -478,7 +507,7 @@ fetch('./data/routes.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() 
 function walkInfo(id) {
   const r = routeData?.routes[String(id)];
   if (!r) return '';
-  return `<div><span>🚶</span><span>${esc(routeData.start.name)}에서 도보 ${r.minutes}분 · ${r.meters}m</span><span></span></div>`;
+  return `<dt>가는 길</dt><dd>${esc(routeData.start.name)}에서 도보 ${r.minutes}분 · ${r.meters}m</dd>`;
 }
 
 /* ── 웹 ↔ 3D 모드 ────────────────────────────────────────── */
@@ -514,6 +543,10 @@ async function setMode(mode, { push = true } = {}) {
   document.body.classList.toggle('mode-map', mode === 'map');
   document.body.classList.toggle('mode-web', mode === 'web');
   $$('.mode-toggle button').forEach((b) => b.setAttribute('aria-selected', b.dataset.mode === mode));
+  $('#navHome').toggleAttribute('aria-current', mode === 'web');
+  if (mode === 'web') $('#navHome').setAttribute('aria-current', 'page');
+  $('#nav3dMap').toggleAttribute('aria-current', mode === 'map');
+  if (mode === 'map') $('#nav3dMap').setAttribute('aria-current', 'page');
   if (push) {
     const sel = state.selectedId ? `/place/${state.selectedId}` : '';
     history.pushState(null, '', mode === 'map' ? `#/map${sel}` : `#${sel || '/'}`);
@@ -785,6 +818,7 @@ function onKey(e) {
   const typing = ['input', 'textarea', 'select'].includes(tag) || e.target.isContentEditable;
   if (e.key === 'Escape') {
     if (typing) { e.target.blur(); return; }
+    if (document.body.classList.contains('panelOpen')) { setPanel(false); return; }
     if ($('#tagDD').classList.contains('open')) { $('#tagDD').classList.remove('open'); return; }
     if (sheet.classList.contains('on')) { closeSheet(); return; }
     if (document.body.classList.contains('photo')) { togglePhoto(false); return; }
@@ -841,7 +875,7 @@ function onKey(e) {
   if (k === 'Enter') { const id = map.selectedId || map.hoverId; if (id) openPlace(id); return; }
   if (k === ' ') { e.preventDefault(); toggleTour(); return; }
   if (k === 'h' || k === 'H' || k === 'r' || k === 'R' || k === 'Home') { map.reset(); return; }
-  if (k === 't' || k === 'T') { map.topView(); return; }
+  if (k === 'u' || k === 'U') { map.topView(); return; }
 }
 function keyLoop() {
   if (map?.walking) {
@@ -1145,10 +1179,13 @@ function bind() {
     if (fav) { e.stopPropagation(); toggleFav(+fav.dataset.fav); return; }
     const untag = t.closest('[data-untag]');
     if (untag) { state.tags = state.tags.filter((x) => x !== untag.dataset.untag); syncTagCount(); render(); return; }
+    if (t.closest('[data-back]')) { closeSheet(); return; }
+    const jump = t.closest('[data-jump]');
+    if (jump) { $(`#${jump.dataset.jump}`, sheetBody)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     const card = t.closest('.card');
     if (card) { openPlace(+card.dataset.id); return; }
     const open = t.closest('[data-open]');
-    if (open) { openPlace(+open.dataset.open); return; }
+    if (open) { if (open.closest('#profilePanel')) setPanel(false); openPlace(+open.dataset.open); return; }
     const go = t.closest('[data-go]');
     if (go) { setMode(go.dataset.go); return; }
     const li = t.closest('.map-list li');
@@ -1180,7 +1217,7 @@ function bind() {
     if (tm) { setTime(tm.dataset.time); return; }
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && e.target.matches('.map-list li, .hb-list li')) e.target.click();
+    if (e.key === 'Enter' && e.target.matches('.map-list li, .hb-list li, .bmList li')) e.target.click();
   });
   document.addEventListener('submit', (e) => {
     if (e.target.id === 'writeForm') { e.preventDefault(); submitReview(e.target); }
@@ -1190,6 +1227,11 @@ function bind() {
   $('#btnCam').addEventListener('click', toggleCamera);
   $('#btnTD').addEventListener('click', toggleTD);
   $('#btnLogin').addEventListener('click', () => openLogin());
+  $('#profileButton').addEventListener('click', () => setPanel(!document.body.classList.contains('panelOpen')));
+  $('#panelClose').addEventListener('click', () => setPanel(false));
+  $('#panelBackdrop').addEventListener('click', () => setPanel(false));
+  $('#navExplore').addEventListener('click', () => setTimeout(() => $('#search').focus({ preventScroll: true }), 80));
+  buildSortMenu();
   $('#btnPomo').addEventListener('click', togglePomo);
   $('#sheetClose').addEventListener('click', () => closeSheet());
   $('#scrim').addEventListener('click', () => closeSheet());

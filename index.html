@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>공부각 — 성신여대 공부 공간 리뷰</title>
+<title>캠퍼스 공간 리뷰</title>
 <meta name="description" content="성신여대 근처에서 공부하거나 작업할 만한 공간을 기록하고 후기를 나누는 캠퍼스 공간 리뷰. 블렌더로 만든 3D 지도와 손 제스처로 둘러보세요.">
 <meta name="theme-color" content="#fbf7fb">
 <meta property="og:title" content="공부각 — 성신여대 공부 공간 리뷰">
@@ -12,7 +12,11 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237b61ff'/%3E%3Cstop offset='1' stop-color='%23ff6f91'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='url(%23g)'/%3E%3Cpath d='M32 14c-8 0-14 6-14 13.6C18 38 32 50 32 50s14-12 14-22.4C46 20 40 14 32 14zm0 19a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/web.css">
 <script type="importmap">
 { "imports": {
   "three": "./js/vendor/three/build/three.module.min.js",
@@ -23,96 +27,68 @@
 <body class="mode-web">
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
 
-<!-- ── 상단 바 ─────────────────────────────────────────── -->
-<header class="topbar">
-  <a class="brand" href="#/" aria-label="공부각 홈">
-    <span class="logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C7.6 2 4 5.4 4 9.7 4 15.6 12 22 12 22s8-6.4 8-12.3C20 5.4 16.4 2 12 2zm0 10.8a3.1 3.1 0 1 1 0-6.2 3.1 3.1 0 0 1 0 6.2z"/></svg></span>
-    <b>공부각</b><small>성신여대 공부 공간 리뷰</small>
-  </a>
-  <div class="mode-toggle" role="tablist" aria-label="화면 전환 (M 키)">
-    <span class="mt-thumb" aria-hidden="true"></span>
-    <button role="tab" data-mode="web" aria-selected="true">🗂 웹 <kbd>M</kbd></button>
-    <button role="tab" data-mode="map" aria-selected="false">🧊 3D 지도</button>
-  </div>
-  <div class="top-actions">
-    <button class="chip-btn pomo hide-sm" id="btnPomo" title="뽀모도로 25분 (P)">🍅 <span id="pomoTime">25:00</span></button>
-    <button class="chip-btn hide-sm" id="btnFilter" title="지도 디자인 필터 바꾸기 (F · 손바닥 스와이프)"><span class="swatch"></span><span class="label" id="filterName">리얼 스트리트</span></button>
-    <button class="chip-btn" id="btnCam" aria-pressed="false" title="카메라 손 제스처 켜기 (C)">✋ <span class="label">손 제스처</span></button>
-    <button class="chip-btn hide-sm" id="btnTD" aria-pressed="false" title="TouchDesigner 연결 (T)"><span class="dot" id="tdDot"></span><span class="label">TD</span></button>
-    <button class="chip-btn" id="btnLogin">로그인</button>
+<!-- ── 상단 바 (참고: 캠퍼스 공간 리뷰) ─────────────────────── -->
+<header class="site-header">
+  <div class="headerBar">
+    <h1><a class="brandLink" href="#/" id="brandHome"><svg class="logo" viewBox="0 0 36 36" aria-hidden="true">
+      <defs><linearGradient id="logoGradient" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#1d6f93"/><stop offset="1" stop-color="#6b2cc6"/></linearGradient></defs>
+      <rect width="36" height="36" rx="10" fill="url(#logoGradient)"/>
+      <path d="M8.5 16.5 27 9l-7.5 18.5-2.4-8.6z" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/>
+    </svg>캠퍼스 공간 리뷰</a></h1>
+    <nav class="topNav" aria-label="주 메뉴">
+      <!-- 3D 맵 화면에서만 보이는 도구 -->
+      <span class="mapTools">
+        <button class="chip-btn pomo hide-sm" id="btnPomo" title="뽀모도로 25분 (P)">🍅 <span id="pomoTime">25:00</span></button>
+        <button class="chip-btn hide-sm" id="btnFilter" title="지도 디자인 필터 바꾸기 (F · 손바닥 스와이프)"><span class="swatch"></span><span class="label" id="filterName">리얼 스트리트</span></button>
+        <button class="chip-btn" id="btnCam" aria-pressed="false" title="카메라 손 제스처 켜기 (C)">✋ <span class="label">손 제스처</span></button>
+        <button class="chip-btn hide-sm" id="btnTD" aria-pressed="false" title="TouchDesigner 연결 (T)"><span class="dot" id="tdDot"></span><span class="label">TD</span></button>
+      </span>
+      <a class="navLink" href="#/" id="navHome" aria-current="page">홈</a>
+      <a class="navLink" href="#/" id="navExplore">캠퍼스 탐색</a>
+      <a class="navLink" href="#/map" id="nav3dMap">3D 맵</a>
+      <button type="button" class="loginButton" id="btnLogin">로그인</button>
+      <button type="button" class="profileButton" id="profileButton" aria-label="프로필" aria-expanded="false" aria-controls="profilePanel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5.5 19c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5z"/></svg>
+      </button>
+    </nav>
   </div>
 </header>
 
+<!-- 프로필 패널 — 오른쪽에서 밀려 나옴 (북마크) -->
+<div class="panelBackdrop" id="panelBackdrop"></div>
+<aside class="profilePanel" id="profilePanel" aria-label="프로필" inert>
+  <div class="panelHead"><button type="button" class="panelClose" id="panelClose" aria-label="닫기">✕</button></div>
+  <div class="panelUser" id="panelUser"></div>
+  <div class="panelTabs" role="tablist" aria-label="프로필 메뉴"><button type="button" role="tab" id="tabBookmark" aria-selected="true" aria-controls="panelBookmark">북마크</button></div>
+  <div class="panelBody" role="tabpanel" id="panelBookmark" aria-labelledby="tabBookmark"></div>
+</aside>
+
 <!-- ── 일반 웹 화면 ─────────────────────────────────────── -->
 <main id="web">
-  <div class="wrap">
-    <section class="hero">
-      <div class="hero-copy">
-        <p class="eyebrow">SUNGSHIN · STUDY SPOTS</p>
-        <h1>오늘, <em>공부각</em><br>나오는 곳</h1>
-        <p class="lead">성신여대입구역부터 수정캠퍼스까지. 콘센트·소음·좌석을 기준으로 공부하기 좋은 공간을 기록하고 후기를 나눠요.</p>
-        <div class="hero-stats" id="heroStats"></div>
-        <div class="hero-cta">
-          <button class="btn primary" data-go="map">🧊 3D 지도로 둘러보기</button>
-          <a class="btn" href="#list">목록 보기</a>
-          <button class="btn" data-open-help>⌨️ 조작법</button>
-        </div>
+  <div class="wrap" id="list">
+    <div class="controls" role="search">
+      <input id="search" type="search" placeholder="공간 이름 검색…" autocomplete="off" aria-label="공간 이름 검색">
+      <div class="sortBox" id="sortBox">
+        <select id="sort" hidden aria-label="정렬">
+          <option value="rating">평점순</option>
+          <option value="count">리뷰 많은 순</option>
+          <option value="name">이름순</option>
+        </select>
+        <button type="button" id="sortButton" class="sortButton" aria-haspopup="listbox" aria-expanded="false" aria-controls="sortMenu">평점순</button>
+        <div id="sortMenu" class="sortMenu" role="listbox" aria-label="정렬" tabindex="-1"></div>
       </div>
-      <aside class="hero-board" id="heroBoard" aria-label="지금 성신여대 앞 공부 공간 현황">
-        <header>
-          <span class="live"><i></i>지금 성신여대 앞</span>
-          <b id="hbClock">--:--</b>
-          <small id="hbSun"></small>
-        </header>
-        <ol class="hb-list" id="hbList"><li class="hb-skel"></li><li class="hb-skel"></li><li class="hb-skel"></li><li class="hb-skel"></li></ol>
-        <footer id="hbFoot"></footer>
-      </aside>
-    </section>
+      <label class="quietChip"><input type="checkbox" id="quiet"> 조용함만</label>
+    </div>
+    <div id="app" aria-live="polite"></div>
 
-    <div class="pick" id="pick" hidden></div>
-
-    <section id="list">
-      <div class="section-head">
-        <div><h2>추천 공부 공간</h2><p>카드를 누르면 상세 정보와 리뷰를 볼 수 있어요.</p></div>
-      </div>
-      <div class="controls" role="search">
-        <div class="crow">
-          <label class="search">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <span class="sr-only">공간 이름 검색</span>
-            <input id="search" type="search" placeholder="공간 이름 검색…" autocomplete="off">
-            <kbd>/</kbd>
-          </label>
-          <select id="sort" class="select" aria-label="정렬">
-            <option value="rating">⭐ 평점순</option>
-            <option value="count">💬 리뷰 많은 순</option>
-            <option value="name">가나다 이름순</option>
-          </select>
-        </div>
-        <div class="crow scroll">
-          <div class="seg" id="catSeg" role="group" aria-label="분류"></div>
-          <div class="dd" id="tagDD">
-            <button type="button" aria-expanded="false" aria-controls="tagPanel">🏷 태그 <span class="n" id="tagN">0</span></button>
-            <div class="dd-panel" id="tagPanel" role="dialog" aria-label="태그 필터">
-              <h4>태그 (모두 포함) <button type="button" id="tagReset">초기화</button></h4>
-              <div class="tagpick" id="tagPick"></div>
-              <p class="hint">아무것도 고르지 않으면 전체가 보여요.</p>
-            </div>
-          </div>
-          <span class="sep"></span>
-          <label class="toggle"><input type="checkbox" id="quiet"> 🤫 조용함만</label>
-          <label class="toggle"><input type="checkbox" id="openNow"> 🟢 지금 영업</label>
-          <label class="toggle"><input type="checkbox" id="favOnly"> ♥ 저장</label>
-        </div>
-      </div>
-      <div id="app" aria-live="polite"></div>
-    </section>
-
-    <footer>
-      <p><b>공부각</b> · 캠퍼스 공간 리뷰 (성신여대 SIS Design Lab 개인 프로젝트)</p>
-      <p>지도 데이터 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL) · 성신여대 앞 건물 윤곽 · 층수 · 가게 간판 위치는 「성신여대 픽셀 거리」 자료를 참고했어요 · 3D 맵은 Blender로 제작.</p>
-      <p>좌표와 운영시간은 추정값이에요. 방문 전 각 공간의 네이버지도 링크에서 확인하세요. 기본 리뷰는 서비스 시연용 예시 리뷰입니다.</p>
-    </footer>
+    <!-- 예전 화면의 필터 · 현황판 (화면에는 안 보이지만 코드가 쓰는 요소) -->
+    <div hidden>
+      <div id="heroStats"></div><div class="pick" id="pick" hidden></div>
+      <b id="hbClock"></b><small id="hbSun"></small><ol id="hbList"></ol><footer id="hbFoot"></footer>
+      <div id="catSeg"></div>
+      <div class="dd" id="tagDD"><button type="button" aria-expanded="false">태그 <span id="tagN">0</span></button><div id="tagPanel"><button type="button" id="tagReset">초기화</button><div id="tagPick"></div></div></div>
+      <input type="checkbox" id="openNow"><input type="checkbox" id="favOnly">
+    </div>
   </div>
 </main>
 
@@ -131,7 +107,7 @@
     <div class="map-hints" id="mapHints">
       <div><kbd>←↑↓→</kbd> 이동 <kbd>Q</kbd><kbd>E</kbd> 회전 <kbd>Z</kbd><kbd>X</kbd> 줌</div>
       <div><kbd>Tab</kbd> 다음 공간 <kbd>Enter</kbd> 상세 <kbd>F</kbd> 필터 <kbd>Space</kbd> 투어</div>
-      <div><kbd>G</kbd> 🚶 캐릭터로 거리 걷기 (1인칭 · 3인칭) <kbd>L</kbd> 시간대 <kbd>T</kbd> 위에서 보기</div>
+      <div><kbd>G</kbd> 🚶 캐릭터로 거리 걷기 (1인칭 · 3인칭) <kbd>L</kbd> 시간대 <kbd>U</kbd> 위에서 보기</div>
       <div>✋ 손바닥을 좌우로 휙 → 필터 변경</div>
     </div>
     <div class="walk-ui" id="walkUi" hidden>
@@ -156,7 +132,7 @@
     <div class="map-tools">
       <button id="btnWalk" aria-pressed="false" title="캐릭터로 걷기 (G)">🚶</button>
       <button id="btnTour" aria-pressed="false" title="자동 투어 (Space)">▶</button>
-      <button id="btnTop" title="위에서 보기 · 북쪽이 위 (T)">🧭</button>
+      <button id="btnTop" title="위에서 보기 · 북쪽이 위 (U)">🧭</button>
       <button id="btnReset" title="처음 시점 (R)">⌂</button>
       <button id="btnZoomIn" title="확대 (Z)">＋</button>
       <button id="btnZoomOut" title="축소 (X)">－</button>
