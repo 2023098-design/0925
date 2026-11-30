@@ -466,7 +466,7 @@ export class City {
       const plaque = canvasTex(64, 320, (g, W, H) => {
         g.fillStyle = '#2b2b2b'; g.fillRect(0, 0, W, H);
         g.fillStyle = '#e9e6dc'; g.font = '700 40px "Noto Serif KR", serif'; g.textAlign = 'center';
-        [...(sd < 0 ? '성신여자대학교' : '수정캠퍼스')].forEach((ch, i, a) => g.fillText(ch, W / 2, 46 + i * (H - 60) / Math.max(1, a.length - 1) * 0.95));
+        [...'성신여자대학교'].forEach((ch, i, a) => g.fillText(ch, W / 2, 46 + i * (H - 60) / Math.max(1, a.length - 1) * 0.95));
       });
       const p = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 2.1), new THREE.MeshStandardMaterial({ map: plaque, roughness: 0.4 }));
       p.position.set(cx, 3.2, -0.66);
@@ -494,7 +494,7 @@ export class City {
       g.fillStyle = '#2f43b8'; g.fillRect(0, 0, W, H);
       g.strokeStyle = '#ffffff'; g.lineWidth = 6; g.strokeRect(8, 8, W - 16, H - 16);
       g.fillStyle = '#ffffff'; g.font = '800 58px "Pretendard Variable", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText('성신여자대학교 수정캠퍼스', W / 2, 60);
+      g.fillText('성신여자대학교', W / 2, 60);
       g.fillStyle = '#ffd34d'; g.font = '800 48px sans-serif'; g.fillText('환', 70, 64); g.fillText('영', W - 70, 64);
     });
     // 앞뒤 두 장 — 밖에서도 안에서도 글자가 바로 읽힘

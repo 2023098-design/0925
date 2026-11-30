@@ -20,8 +20,10 @@ let seed = 1;
 const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 const M = {
   ceramic: () => new THREE.MeshPhysicalMaterial({ color: '#f7f5f0', roughness: 0.18, clearcoat: 0.8, clearcoatRoughness: 0.1 }),
-  glass: () => new THREE.MeshPhysicalMaterial({ color: '#ffffff', transmission: 1, roughness: 0.04, thickness: 0.06, ior: 1.45, side: THREE.DoubleSide, envMapIntensity: 1.2 }),
-  ice: () => new THREE.MeshPhysicalMaterial({ color: '#eef8ff', transmission: 0.92, roughness: 0.12, thickness: 0.3, ior: 1.31 }),
+  // 유리 · 얼음은 「투과(transmission)」 대신 반투명으로 — 투과는 뒤 화면을 따로 찍어 두었다가 비춰서
+  // 메뉴를 바꿀 때 이전 메뉴 그림이 유리 속에 남아 보이는 오류가 있었음
+  glass: () => new THREE.MeshPhysicalMaterial({ color: '#ffffff', transparent: true, opacity: 0.1, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.4 }),
+  ice: () => new THREE.MeshPhysicalMaterial({ color: '#eef8ff', transparent: true, opacity: 0.55, roughness: 0.12, clearcoat: 1, depthWrite: false }),
   liquid: (c, rough = 0.08) => new THREE.MeshPhysicalMaterial({ color: c, roughness: rough, clearcoat: 0.6, clearcoatRoughness: 0.05 }),
   matte: (c, rough = 0.8, map = null) => new THREE.MeshStandardMaterial({ color: c, roughness: rough, map }),
 };
@@ -132,7 +134,7 @@ function iceCup({ layers, foam = null, ice = 6, straw = '#2b8a57' }) {
 function teaCup() {
   const g = new THREE.Group();
   const cup = mesh(lathe([[0, 0], [0.42, 0], [0.44, 0.03], [0.82, 0.72], [0.84, 0.75], [0.82, 0.75], [0.8, 0.72], [0.42, 0.06], [0, 0.06]]), M.glass()); cup.castShadow = false; g.add(cup);
-  g.add(mesh(new THREE.CylinderGeometry(0.73, 0.43, 0.56, 48), new THREE.MeshPhysicalMaterial({ color: '#e7a92a', roughness: 0.05, transmission: 0.55, thickness: 0.5, ior: 1.34 }), 0, 0.34, 0));
+  g.add(mesh(new THREE.CylinderGeometry(0.73, 0.43, 0.56, 48), new THREE.MeshPhysicalMaterial({ color: '#e7a92a', roughness: 0.05, clearcoat: 0.8, transparent: true, opacity: 0.88 }), 0, 0.34, 0));
   const ct = citrusTex();
   seed = 9;
   for (let i = 0; i < 3; i++) {
@@ -196,9 +198,30 @@ const MODELS = {
 
 /* ── 보기 창 ────────────────────────────────────────── */
 let V = null;
-export function openMenu3D(items, start = 0) {
+// opts.order: { can() → true/false (앉아 있는지), go(item, model) } — 앉아서 주문하면 내 테이블 위에 놓임
+export function openMenu3D(items, start = 0, opts = {}) {
   if (!V) V = new Viewer();
+  V.order = opts.order || null;
   V.open(items, start);
+}
+// 테이블 위에 올릴 실제 크기 모형 (지도 장면용 — 비싼 투과 재질은 반투명으로 바꿈)
+export function makeMenuModel(key, size = 0.17) {
+  const o = (MODELS[key] || MODELS.americano)();
+  o.traverse((m) => {
+    if (!m.isMesh) return;
+    m.castShadow = true; m.receiveShadow = false;
+    const mt = m.material;
+    if (mt && mt.transparent && mt.opacity < 0.6) {
+      m.material = new THREE.MeshStandardMaterial({ color: mt.color, roughness: 0.1, transparent: true, opacity: Math.max(0.18, mt.opacity), depthWrite: false, side: mt.side });
+    }
+  });
+  const b = new THREE.Box3().setFromObject(o), sz = b.getSize(new THREE.Vector3());
+  const k = size / Math.max(sz.x, sz.y, sz.z, 0.001);
+  const g = new THREE.Group();
+  o.scale.setScalar(k);
+  o.position.set(-(b.min.x + b.max.x) / 2 * k, -b.min.y * k, -(b.min.z + b.max.z) / 2 * k);
+  g.add(o);
+  return g;
 }
 export function closeMenu3D() { V?.close(); }
 export const menu3DOpen = () => !!V?.on;
@@ -212,6 +235,7 @@ class Viewer {
       <button type="button" class="m3dClose" aria-label="닫기">✕</button>
       <div class="m3dStage"><canvas></canvas><div class="m3dSpot"></div></div>
       <div class="m3dInfo" aria-live="polite"><small></small><h3></h3><b></b><p></p></div>
+      <button type="button" class="m3dOrder" hidden>🛎️ 주문하기 — 내 자리 테이블로</button>
       <div class="m3dDialWrap">
         <div class="m3dMark" aria-hidden="true"></div>
         <div class="m3dDial" tabindex="0" aria-label="메뉴 다이얼 — 드래그하거나 좌우 방향키로 돌리기"><div class="m3dTicks"></div><div class="m3dCross"></div></div>
@@ -222,6 +246,13 @@ class Viewer {
     this.dial = el.querySelector('.m3dDial');
     this.canvas = el.querySelector('canvas');
     el.querySelector('.m3dClose').addEventListener('click', () => this.close());
+    this.orderBtn = el.querySelector('.m3dOrder');
+    this.orderBtn.addEventListener('click', () => {
+      if (!this.order || !this.order.can()) return;
+      const it = this.items[this.cur];
+      this.close();
+      this.order.go(it, makeMenuModel(it.model || 'americano'));
+    });
     el.addEventListener('pointerdown', (e) => { if (e.target === el) this.close(); });
 
     // 3D 무대
@@ -295,6 +326,7 @@ class Viewer {
       if (k === 'ArrowRight' || k === 'ArrowDown' || k === 'd' || k === 'D') { this.step(1); }
       else if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'a' || k === 'A') { this.step(-1); }
       else if (k === 'Escape') { this.close(); }
+      else if (k === 'Enter' && !this.orderBtn.hidden && !this.orderBtn.disabled) { this.orderBtn.click(); }
       else if (k === 'Tab') return;
       e.preventDefault(); e.stopImmediatePropagation();
     };
@@ -317,6 +349,13 @@ class Viewer {
       b.setAttribute('aria-label', it.name);
       this.dial.appendChild(b);
     });
+    // 전에 열었을 때 남은 모형 정리
+    for (const c of [...this.turn.children]) { c.visible = false; this.turn.remove(c); }
+    this.obj = null; this.out = null;
+    const can = !!this.order?.can();
+    this.orderBtn.hidden = !this.order;
+    this.orderBtn.disabled = !can;
+    this.orderBtn.textContent = can ? '🛎️ 주문하기 — 내 자리 테이블로 (Enter)' : '🪑 의자에 앉으면 주문할 수 있어요';
     this.el.hidden = false;
     this.on = true;
     this.cur = -1;
@@ -372,7 +411,10 @@ class Viewer {
     if (!this.cache.has(key)) this.cache.set(key, (MODELS[key] || MODELS.americano)());
     const obj = this.cache.get(key);
     if (this.out === obj) { this.out = null; }
+    // 빨리 돌려도 모형이 겹치지 않게: 사라지던 것은 바로 치움
+    if (this.out && this.out !== obj) { this.out.visible = false; this.turn.remove(this.out); this.out = null; }
     if (this.obj && this.obj !== obj) { this.out = this.obj; this.outT = 0; }
+    for (const c of [...this.turn.children]) if (c !== obj && c !== this.out) { c.visible = false; this.turn.remove(c); }
     this.obj = obj;
     obj.userData.t0 = performance.now();
     obj.scale.setScalar(0.001);
@@ -388,6 +430,7 @@ class Viewer {
     this.spinV *= Math.pow(0.04, dt);
     this.turn.rotation.y += 0.45 * dt + this.spinV;
     if (this.obj) {
+      this.obj.visible = true;
       const u = this.obj.userData;
       // 시간 기준 (느린 컴퓨터에서도 0.45초 안에 다 나옴)
       const t = Math.min(1, (now - u.t0) / 450), s = 1.70158;

@@ -730,16 +730,37 @@ export class Interior {
     note.position.set(-0.36, 0.004, 0.06); note.rotation.y = 0.18; g.add(note);
     const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.14, 8), new THREE.MeshStandardMaterial({ color: '#1c1c1c', roughness: 0.4 }));
     pen.rotation.z = Math.PI / 2; pen.rotation.y = 0.6; pen.position.set(-0.33, 0.016, 0.1); g.add(pen);
+    let cupG = null;
     if (this.mirror) {   // 카페(스타벅스)면 음료 한 잔
+      cupG = new THREE.Group(); g.add(cupG);
       const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.036, 0.12, 16), new THREE.MeshStandardMaterial({ color: '#f4f2ee', roughness: 0.4 }));
-      cup.position.set(0.32, 0.06, -0.05); g.add(cup);
+      cup.position.set(0.32, 0.06, -0.05); cupG.add(cup);
       const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.042, 0.045, 16), new THREE.MeshStandardMaterial({ color: '#a87a4f', roughness: 0.9 }));
-      sl.position.set(0.32, 0.055, -0.05); g.add(sl);
+      sl.position.set(0.32, 0.055, -0.05); cupG.add(sl);
     }
     g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     g.scale.setScalar(0.001);
     this.group.add(g);
-    this.study = { g, flip, t: 0, next: 4 + Math.random() * 4 };
+    this.study = { g, flip, cupG, t: 0, next: 4 + Math.random() * 4, orders: [] };
+  }
+  // 앉은 자리에서 주문한 메뉴를 테이블 위에 (책 오른쪽 · 최대 2개, 새로 시키면 오래된 것부터 치움)
+  addOrder(model) {
+    const s = this.study;
+    if (!s) return false;
+    if (s.cupG) s.cupG.visible = false;
+    if (s.orders.length >= 2) {
+      const old = s.orders.shift();
+      s.g.remove(old.o);
+      old.o.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); } });
+    }
+    for (const [i, od] of s.orders.entries()) od.o.position.set(0.5, 0, -0.02 + i * 0.01);   // 먼저 온 건 조금 옆으로
+    model.position.set(0.3, 0, -0.06);
+    model.rotation.y = Math.PI + 0.3;
+    // 책 묶음은 앉은 사람 쪽으로 돌려져 있어 그 안에서도 앞쪽으로
+    s.g.add(model);
+    s.orders.push({ o: model, t: 0 });
+    model.scale.setScalar(0.001);
+    return true;
   }
   clearStudyProps() {
     if (!this.study) return;
@@ -754,6 +775,14 @@ export class Interior {
     // 책이 톡 펼쳐지며 나타남
     const k = Math.min(1, s.t / 0.35);
     s.g.scale.setScalar(Math.max(0.001, 1 - Math.pow(1 - k, 3)));
+    // 주문한 메뉴는 위에서 살짝 내려앉으며 나타남
+    for (const od of s.orders) {
+      if (od.t >= 1) continue;
+      od.t = Math.min(1, od.t + dt / 0.5);
+      const e = 1 - Math.pow(1 - od.t, 3);
+      od.o.scale.setScalar(Math.max(0.001, e));
+      od.o.position.y = (1 - e) * 0.25;
+    }
     // 가끔 한 장 넘기기 (오른쪽 → 왼쪽)
     s.next -= dt;
     if (s.next < 0) { s.flipT = 0; s.next = 6 + Math.random() * 8; }

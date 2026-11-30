@@ -565,7 +565,7 @@ export class Map3D {
       if (spot) spot.material.emissive.copy(color);
       this.pins.set(p.id, { mesh, label, el, anchor: pos, ring, spot, color });
     }
-    const LM = { station: '🚇 성신여대입구역', campus: '🎓 성신여대 수정캠퍼스', stream: '🌊 성북천' };
+    const LM = { station: '🚇 성신여대입구역', campus: '🎓 성신여자대학교', stream: '🌊 성북천' };
     for (const [k, o] of Object.entries(this.labelsAt)) {
       const el = document.createElement('div');
       el.className = 'lm-label';
@@ -814,9 +814,17 @@ export class Map3D {
     const st = new THREE.CanvasTexture(cv);
     st.colorSpace = THREE.SRGBColorSpace;
     st.anisotropy = 8;
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(44, 6.9), new THREE.MeshStandardMaterial({ map: st, transparent: true, alphaTest: 0.05, roughness: 0.6, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: st, emissiveIntensity: 0.05 }));
+    // 앞 · 뒤 두 장 (양면 한 장이면 뒤에서 글자가 거꾸로 보임)
+    const sign = new THREE.Group();
+    const sm = new THREE.MeshStandardMaterial({ map: st, transparent: true, alphaTest: 0.05, roughness: 0.6, emissive: '#ffffff', emissiveMap: st, emissiveIntensity: 0.05 });
+    for (const back of [false, true]) {
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(44, 6.9), sm);
+      pl.position.z = back ? -0.05 : 0;
+      pl.rotation.y = back ? Math.PI : 0;
+      pl.castShadow = true;
+      sign.add(pl);
+    }
     sign.position.set(266, roof + 3.6, -38);
-    sign.castShadow = true;
     g.add(sign);
     this.campusSign = sign;
     this.scene.add(g);

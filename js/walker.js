@@ -263,9 +263,10 @@ export class Walker {
     }
   }
   buildTrail() {
-    const g = new THREE.CircleGeometry(0.28, 16);
+    // 길 안내: 바닥에 띄엄띄엄 찍힌 분홍 동그라미 점만
+    const g = new THREE.CircleGeometry(0.36, 24);
     g.rotateX(-Math.PI / 2);
-    this.trailMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, depthWrite: false });
+    this.trailMat = new THREE.MeshBasicMaterial({ color: '#f2a7b0', transparent: true, opacity: 0.88, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
     this.trail = new THREE.InstancedMesh(g, this.trailMat, 1500);
     this.trail.count = 0;
     this.trail.renderOrder = 6;
@@ -308,7 +309,7 @@ export class Walker {
     if (!id) { this.trail.count = 0; this.map.showGuide?.(null); return; }
     const p = this.map.pins.get(id);
     if (!p) return;
-    this.trailMat.color.copy(p.color).lerp(new THREE.Color('#ffffff'), 0.35);
+    this.trailMat.color.set('#f2a7b0');
     const d = this.goal(id);
     // 성신여대 정문 근처에서 출발하면 지도와 같은 길(data/routes.json)을 그대로 따라감
     const rt = this.map.routeOf?.(id);
@@ -324,8 +325,7 @@ export class Walker {
     if (last && Math.hypot(last.x - d.x, last.z - d.z) > 1.5) this.path.push(d.clone().setY(0));
     this.room = room;
     this.drawTrail();
-    // 바닥에 길 안내 띠 (공간 색)
-    this.map.showGuide?.(this.path, p.color, (x, z) => this.heightAt(x, z));
+    this.map.showGuide?.(null);   // 큰 띠는 없이 점만
   }
 
   // 2m 격자 A* (8방향) — 보도 · 길을 좋아하도록
@@ -382,9 +382,19 @@ export class Walker {
     const m = new THREE.Matrix4();
     let c = 0;
     let acc = 0;
+    const GAP = 2.6;            // 점 사이 간격 (m) — 길 따라 고르게
+    let need = 1.2;
     for (let k = 1; k < this.path.length && c < 1500; k++) {
-      acc += this.path[k].distanceTo(this.path[k - 1]);
-      if (acc >= 1.6) { acc = 0; const p = this.path[k]; m.makeTranslation(p.x, this.heightAt(p.x, p.z) + 0.04, p.z); this.trail.setMatrixAt(c++, m); }
+      const a = this.path[k - 1], b = this.path[k];
+      const L = Math.hypot(b.x - a.x, b.z - a.z);
+      while (acc + L >= need && c < 1500) {
+        const t = (need - acc) / L;
+        const x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
+        m.makeTranslation(x, this.heightAt(x, z) + 0.03, z);
+        this.trail.setMatrixAt(c++, m);
+        need += GAP;
+      }
+      acc += L;
     }
     this.trail.count = c;
     this.trail.instanceMatrix.needsUpdate = true;

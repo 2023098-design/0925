@@ -367,6 +367,9 @@ body.inroom .compass { opacity: 0; pointer-events: none; }
 .m3dItem.on { background: #f3e2c4; box-shadow: 0 0 0 3px #e8c48e, 0 0 24px rgba(255,210,150,.6); }
 .m3dItem.on em { color: #ffe1ad; }
 .m3dMark { position: absolute; left: 50%; top: 0; width: 0; height: 0; margin-left: -9px; border: 9px solid transparent; border-top: 13px solid #ffe1ad; z-index: 2; filter: drop-shadow(0 0 6px rgba(255,210,150,.8)); }
+.m3dOrder { margin: 6px auto 0; display: block; padding: 10px 20px; border-radius: 999px; border: 0; background: #00704a; color: #fff; font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+.m3dOrder:hover:not(:disabled) { background: #0a8a5c; }
+.m3dOrder:disabled { background: rgba(255,255,255,.14); color: rgba(255,255,255,.7); cursor: default; box-shadow: none; }
 .m3dHint { margin-top: 6px; text-align: center; font-size: 11.5px; color: rgba(255,255,255,.55); pointer-events: none; }
 .menu3dBtn { width: 100%; margin: 0 0 6px; border: 0; cursor: pointer; padding: 10px; border-radius: 12px; font: 700 13.5px var(--r-font); color: #2b1d12; background: linear-gradient(90deg, #f3e2c4, #e8c48e); }
 .menuItem { cursor: pointer; border-radius: 8px; }

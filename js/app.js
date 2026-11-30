@@ -1187,7 +1187,17 @@ async function openMenu3DAt(i) {
     const { openMenu3D } = await import('./menu3d.js');
     held.clear();
     map?.walker?.setInput(0, 0, false);
-    openMenu3D(items, i);
+    // 의자에 앉아 있으면 「주문하기」 → 내 자리 테이블 위에 그 메뉴가 놓임
+    openMenu3D(items, i, {
+      order: {
+        can: () => !!(map?.walker?.room && map.walker.seat && map.walker.roomId === cafePanel.id),
+        go: (it, model) => {
+          const w = map?.walker;
+          if (w?.room?.addOrder?.(model)) toast(`🛎️ ${it.name} 나왔어요 — 내 자리 테이블 위에 놓았어요`);
+          else toast('의자에 앉은 뒤 주문해 주세요');
+        },
+      },
+    });
   } catch (err) { console.error(err); toast('3D 메뉴를 열지 못했어요'); }
 }
 // 실내 들어가기 · 나오기 (가게 문 앞에서 I) — 잠깐 어두워졌다가 밝아짐
