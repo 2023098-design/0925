@@ -835,6 +835,7 @@ function onKey(e) {
   if (e.key === 'Escape') {
     if (typing) { e.target.blur(); return; }
     if (document.body.classList.contains('panelOpen')) { setPanel(false); return; }
+    if (!$('#guidePanel').hidden) { openGuide(false); return; }
     if (!$('#keyGuide').hidden) { $('#keyGuide').hidden = true; $('#btnKeys').setAttribute('aria-expanded', 'false'); return; }
     if ($('#tagDD').classList.contains('open')) { $('#tagDD').classList.remove('open'); return; }
     if (sheet.classList.contains('on')) { closeSheet(); return; }
@@ -1063,6 +1064,7 @@ function walkFrame(w) {
   }
   const mm = $('#minimap');
   w.drawMinimap(mm.getContext('2d'), mm.width);
+  if (!$('#guidePanel').hidden) drawGuide(w);
   // 지금 걷는 길 · 앞에 있는 가게
   if (w.roadName && $('#roadName').textContent !== w.roadName) { $('#roadName').textContent = w.roadName; $('#roadSign').classList.add('on'); }
   const shop = w.shopNear;
@@ -1107,6 +1109,32 @@ function syncWalkStats() {
   $('#stampN').textContent = `${[...w.stamps].filter((id) => map.pins.has(id)).length}/${map.pins.size}`;
   $('#shopN').textContent = `${[...w.found].filter((n) => map.city?.shopNames.has(n)).length}/${map.city?.shopNames.size || 0}`;
 }
+/* ── 길 안내 (미니맵 클릭 → 공간 고르기 → 바닥에 길) ─────────── */
+let guidePins = [];
+function drawGuide(w) {
+  const cv = $('#guideMap');
+  guidePins = w.drawMinimap(cv.getContext('2d'), cv.width, { viewR: 470, northUp: true }) || [];
+}
+function openGuide(on = true) {
+  const panel = $('#guidePanel');
+  panel.hidden = !on;
+  if (!on || !map?.walking) return;
+  const w = map.walker;
+  const rows = state.places.map((p) => {
+    const g = w.goal(p.id);
+    return { p, d: g ? Math.hypot(g.x - w.pos.x, g.z - w.pos.z) : Infinity };
+  }).sort((a, b) => a.d - b.d);
+  $('#guideList').innerHTML = rows.map(({ p, d }) => `<li data-guide="${p.id}" tabindex="0" class="${w.target === p.id ? 'on' : ''}"><i style="--c:${catOf(p).c}">${catOf(p).e}</i><span><b>${esc(p.name)}</b><small>${esc(p.category)} · ${Math.round(d)}m · 걸어서 약 ${Math.max(1, Math.round(d / 70))}분</small></span></li>`).join('');
+  drawGuide(w);
+}
+function startGuide(id) {
+  if (!map?.walking) return;
+  map.walker.setTarget(id);
+  syncWalkButtons();
+  openGuide(false);
+  toast(`🧭 ${placeName(id)} 까지 바닥에 길을 표시했어요 — N 으로 자동 걷기`);
+}
+
 let avatarOf = () => '';
 function changeOutfit() {
   if (!map?.walking) return;
@@ -1226,6 +1254,18 @@ function bind() {
   $('#btnCam').addEventListener('click', toggleCamera);
   $('#btnTD').addEventListener('click', toggleTD);
   $('#btnLogin').addEventListener('click', () => openLogin());
+  $('#minimap').addEventListener('click', () => openGuide($('#guidePanel').hidden));
+  $('#minimap').addEventListener('keydown', (e) => { if (e.key === 'Enter') openGuide($('#guidePanel').hidden); });
+  $('#guideClose').addEventListener('click', () => openGuide(false));
+  $('#guideList').addEventListener('click', (e) => { const li = e.target.closest('[data-guide]'); if (li) startGuide(+li.dataset.guide); });
+  $('#guideList').addEventListener('keydown', (e) => { const li = e.target.closest('[data-guide]'); if (li && e.key === 'Enter') startGuide(+li.dataset.guide); });
+  $('#guideMap').addEventListener('click', (e) => {
+    const cv = e.currentTarget, r = cv.getBoundingClientRect();
+    const x = (e.clientX - r.left) * (cv.width / r.width), y = (e.clientY - r.top) * (cv.height / r.height);
+    let best = null;
+    for (const p of guidePins) { const d = Math.hypot(p.x - x, p.y - y); if (d < 26 && (!best || d < best.d)) best = { id: p.id, d }; }
+    if (best) startGuide(best.id);
+  });
   const keyBtn = $('#btnKeys'), keyGuide = $('#keyGuide');
   const setKeys = (on) => { keyGuide.hidden = !on; keyBtn.setAttribute('aria-expanded', on); };
   keyBtn.addEventListener('click', () => setKeys(keyGuide.hidden));

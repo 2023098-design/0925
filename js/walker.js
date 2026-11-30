@@ -9,7 +9,7 @@
    ──────────────────────────────────────────────────────────── */
 import * as THREE from 'three';
 import { makePerson, animPerson, OUTFITS } from './person.js';
-import { loadRealPeople } from './realperson.js';
+import { loadRealPeople, realReady } from './realperson.js';
 
 const R = 560;
 const CELL = 1;
@@ -281,7 +281,7 @@ export class Walker {
     this.target = id;
     this.forceArrive = null;
     this.path = [];
-    if (!id) { this.trail.count = 0; return; }
+    if (!id) { this.trail.count = 0; this.map.showGuide?.(null); return; }
     const p = this.map.pins.get(id);
     if (!p) return;
     this.trailMat.color.copy(p.color).lerp(new THREE.Color('#ffffff'), 0.35);
@@ -293,6 +293,8 @@ export class Walker {
       this.path = [this.pos.clone().setY(0), ...rt.pts.map(([x, z]) => new THREE.Vector3(x, 0, z))];
     } else this.path = this.findPath(this.pos, this.freeNear(d.x, d.z, 40));
     this.drawTrail();
+    // 바닥에 길 안내 띠 (공간 색)
+    this.map.showGuide?.(this.path, p.color, (x, z) => this.heightAt(x, z));
   }
 
   // 2m 격자 A* (8방향) — 보도 · 길을 좋아하도록
@@ -572,7 +574,7 @@ export class Walker {
     if (arrived !== this.arrived) {
       this.arrived = arrived;
       this.cb.onArrive?.(arrived);
-      if (arrived && arrived === this.target) this.auto = false;
+      if (arrived && arrived === this.target) { this.auto = false; this.map.showGuide?.(null); }
       if (arrived && !this.stamps.has(arrived)) { this.stamps.add(arrived); LS.set('gbk_stamps', [...this.stamps]); this.cb.onStamp?.(arrived, this.stamps.size); }
     }
     // 길 이름 · 가게 (0.25초마다)
@@ -597,9 +599,11 @@ export class Walker {
   }
 
   // 미니맵 — 진행 방향이 위쪽
-  drawMinimap(ctx, size) {
+  // opts.viewR: 보이는 반경(m) · opts.northUp: 북쪽을 위로 (길 안내 큰 지도) · 돌려주는 값: 공간 핀의 화면 위치 (클릭 판정용)
+  drawMinimap(ctx, size, opts = {}) {
     const s = size / 2;
-    const viewR = 130;
+    const viewR = opts.viewR || 130;
+    const pinsOut = [];
     const k = s / viewR;
     ctx.clearRect(0, 0, size, size);
     ctx.save();
@@ -607,7 +611,7 @@ export class Walker {
     ctx.fillStyle = 'rgba(20,24,34,.8)';
     ctx.fillRect(0, 0, size, size);
     ctx.translate(s, s);
-    const th = -Math.PI / 2 - Math.atan2(Math.cos(this.camYaw), Math.sin(this.camYaw));
+    const th = opts.northUp ? 0 : -Math.PI / 2 - Math.atan2(Math.cos(this.camYaw), Math.sin(this.camYaw));
     ctx.rotate(th);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.minimap, (-R - this.pos.x) * k, (-R - this.pos.z) * k, N * k, N * k);
@@ -631,7 +635,8 @@ export class Walker {
       const r = id === this.target ? 8 : 6;
       ctx.fillStyle = `#${p.color.getHexString()}`;
       ctx.strokeStyle = this.stamps.has(id) ? '#ffd35a' : '#fff'; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, opts.northUp ? r + 3 : r, 0, TAU); ctx.fill(); ctx.stroke();
+      pinsOut.push({ id, x: s + x * Math.cos(th) - y * Math.sin(th), y: s + x * Math.sin(th) + y * Math.cos(th) });
     }
     ctx.restore();
     // 나 (가운데, 위쪽이 진행 방향)
@@ -643,11 +648,18 @@ export class Walker {
     const nx = s + Math.cos(th - Math.PI / 2) * (s - 12), ny = s + Math.sin(th - Math.PI / 2) * (s - 12);  // 북 = -Z
     ctx.fillStyle = '#ff6f91'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('N', nx, ny);
+    return pinsOut;
   }
 }
 
-// 옷차림 미리보기 (미니맵 옆 작은 얼굴 아이콘)
+// 미니맵 옆 프로필: 실사 캐릭터면 캐릭터 시트의 얼굴 사진 (MIN · YUNA)
+const FACES = ['./assets/people/yuna_face.jpg', './assets/people/min_face.jpg'];
 export function avatarURL(o, px = 6) {
+  if (realReady() && o.real !== undefined) return FACES[o.real] || FACES[0];
+  return pixelAvatar(o, px);
+}
+// 블록 캐릭터 얼굴 (실사 캐릭터를 못 불러왔을 때)
+function pixelAvatar(o, px = 6) {
   const cv = document.createElement('canvas');
   cv.width = 12 * px; cv.height = 14 * px;
   const g = cv.getContext('2d');

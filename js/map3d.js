@@ -663,7 +663,7 @@ export class Map3D {
   }
 
   // 꺾은선 → 땅에 깔리는 띠 (모서리는 이음매 방향으로 벌려서 끊김 없이)
-  ribbon(pts, width) {
+  ribbon(pts, width, yAt = null) {
     const n = pts.length;
     const pos = new Float32Array(n * 2 * 3);
     const uv = new Float32Array(n * 2 * 2);
@@ -687,7 +687,7 @@ export class Map3D {
         const k = 1 / Math.max(0.5, cos);
         nx *= k; nz *= k;
       }
-      const y = 1.1;
+      const y = yAt ? yAt(x, z) + 0.14 : 1.1;
       const w = width / 2;
       pos.set([x + nx * w, y, z + nz * w, x - nx * w, y, z - nz * w], i * 6);
       uv.set([s, 0, s, 1], i * 4);
@@ -700,6 +700,23 @@ export class Map3D {
     g.setAttribute('aS', new THREE.BufferAttribute(as, 1));
     g.setIndex(idx);
     return g;
+  }
+
+  // 걷기 모드 길 안내: 지금 위치 → 고른 공간까지 바닥에 흐르는 띠
+  showGuide(path, color, yAt) {
+    if (this.guideMesh) { this.scene.remove(this.guideMesh); this.guideMesh.geometry.dispose(); this.guideMesh = null; }
+    if (!path || path.length < 2 || !this.routeMat) return;
+    // 너무 촘촘한 점은 2m 간격으로 줄임
+    const pts = [];
+    for (const p of path) { const l = pts[pts.length - 1]; if (!l || Math.hypot(p.x - l[0], p.z - l[1]) > 2) pts.push([p.x, p.z]); }
+    const last = path[path.length - 1];
+    pts.push([last.x, last.z]);
+    const mat = this.routeMat.clone();
+    mat.uniforms.uTime = this.uniforms.uTime;
+    mat.uniforms.uColor = { value: (color || new THREE.Color('#ff6f91')).clone() };
+    this.guideMesh = new THREE.Mesh(this.ribbon(pts, 2.4, yAt), mat);
+    this.guideMesh.renderOrder = 7;
+    this.scene.add(this.guideMesh);
   }
 
   routeOf(id) { return this.routes?.routes[String(id)] || null; }
@@ -1240,6 +1257,7 @@ export class Map3D {
     this.grade.uniforms.uTime.value = time;
     const walking = this.walking;
     if (this.routeGroup) this.routeGroup.visible = !walking && !!this.routeOf(this.selectedId);
+    if (this.guideMesh) this.guideMesh.visible = walking;
     for (const [pid, p] of this.pins) {
       const show = !walking && !this.pinDim?.has(pid);
       if (p.mesh) {

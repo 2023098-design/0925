@@ -363,20 +363,7 @@ export class City {
     });
     this.sprite(st, 12, 2.8, d.station[0], 11, d.station[1]);
     const [gx, gz, gd] = d.gate;
-    const gt = canvasTex(560, 110, (g, W, H) => {
-      g.fillStyle = '#3a4f8f'; rrect(g, 6, 6, W - 12, H - 12, 20); g.fill();
-      g.fillStyle = '#fff'; g.font = '800 54px "Pretendard Variable", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('성신여대 정문', W / 2, 58);
-    });
-    this.sprite(gt, 9, 1.8, gx, 7.5, gz);
-    // 정문 기둥
-    const pillar = new THREE.MeshStandardMaterial({ color: '#b98b72', roughness: 0.85 });
-    const [ux, uz] = gd;
-    for (const o of [-6, 6]) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(1.2, 6, 1.2), pillar);
-      m.position.set(gx - uz * o, 3, gz + ux * o);
-      m.castShadow = true;
-      this.group.add(m);
-    }
+    this.buildGate(gx, gz, gd);
     for (const [n, x, z] of d.campus) {
       const t = canvasTex(360, 90, (g, W, H) => {
         g.fillStyle = 'rgba(58,79,143,.92)'; rrect(g, 4, 4, W - 8, H - 8, 16); g.fill();
@@ -427,6 +414,78 @@ export class City {
       this.place(this.carDet, c.i, p.x, 0.2, p.z, yaw);
     }
     for (const m of [...this.carBody, ...this.carDet]) m.instanceMatrix.needsUpdate = true;
+  }
+
+  /* ── 성신여대 정문 (사진 참고) ─────────────────────
+     회색 화강암 블록 기둥 두 개 + 세로 현판 · 기둥 사이 파란 현수막 · 은색 철제 미닫이문 · 양옆 낮은 돌담 */
+  buildGate(gx, gz, gd) {
+    const [ux, uz] = gd;
+    const gate = new THREE.Group();
+    gate.position.set(gx, this.h(gx, gz), gz);
+    gate.rotation.y = Math.atan2(ux, uz);   // 앞(+z) = 캠퍼스 안쪽으로 들어가는 방향
+    // 돌 블록 텍스처 (밝은 화강암 · 가운데는 짙은 벽돌 모양 돌)
+    const stone = (light) => canvasTex(256, 512, (g, W, H) => {
+      g.fillStyle = light ? '#b9b8b2' : '#8e8d88'; g.fillRect(0, 0, W, H);
+      const bh = light ? 64 : 22, bw = light ? 128 : 48;
+      for (let y = 0, r = 0; y < H; y += bh, r++) {
+        for (let x = (r % 2) * -bw / 2; x < W; x += bw) {
+          const v = (light ? 175 : 128) + Math.random() * 40 - 20;
+          g.fillStyle = `rgb(${v},${v - 1},${v - 5})`;
+          g.fillRect(x + 2, y + 2, bw - 4, bh - 4);
+          for (let k = 0; k < 30; k++) { g.fillStyle = `rgba(${Math.random() < .5 ? '40,40,40' : '240,240,235'},.12)`; g.fillRect(x + Math.random() * bw, y + Math.random() * bh, 2, 2); }
+        }
+      }
+    });
+    const lightM = new THREE.MeshStandardMaterial({ map: stone(true), roughness: 0.85 });
+    const darkM = new THREE.MeshStandardMaterial({ map: stone(false), roughness: 0.9 });
+    const box = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; gate.add(b); return b; };
+    const half = 4.2;   // 길 폭 8.4m
+    for (const sd of [-1, 1]) {
+      const cx = sd * (half + 0.9);
+      // 기둥: 양쪽 모서리는 밝은 화강암, 가운데는 짙은 돌
+      box(0.5, 5.4, 1.6, lightM, cx - 0.65, 2.7, 0);
+      box(0.5, 5.4, 1.6, lightM, cx + 0.65, 2.7, 0);
+      box(0.82, 5.2, 1.3, darkM, cx, 2.6, 0);
+      box(1.9, 0.25, 1.75, lightM, cx, 5.5, 0);
+      // 세로 현판 (검은 돌판에 흰 글씨)
+      const plaque = canvasTex(64, 320, (g, W, H) => {
+        g.fillStyle = '#2b2b2b'; g.fillRect(0, 0, W, H);
+        g.fillStyle = '#e9e6dc'; g.font = '700 40px "Noto Serif KR", serif'; g.textAlign = 'center';
+        [...(sd < 0 ? '성신여자대학교' : '수정캠퍼스')].forEach((ch, i, a) => g.fillText(ch, W / 2, 46 + i * (H - 60) / Math.max(1, a.length - 1) * 0.95));
+      });
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 2.1), new THREE.MeshStandardMaterial({ map: plaque, roughness: 0.4 }));
+      p.position.set(cx, 3.2, -0.66);
+      p.rotation.y = Math.PI;
+      gate.add(p);
+      // 바깥쪽 낮은 돌담
+      box(3.4, 3.0, 1.4, lightM, sd * (half + 3.6), 1.5, 0.2);
+    }
+    // 은색 철제 미닫이문 (열려서 기둥 옆에 접혀 있음)
+    const barM = new THREE.MeshStandardMaterial({ color: '#c9d2cf', roughness: 0.35, metalness: 0.6 });
+    const gatePanel = (x, w) => {
+      const n = Math.round(w / 0.16);
+      const g = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 2.6, 0.05), barM, n);
+      const m = new THREE.Matrix4();
+      for (let i = 0; i < n; i++) { m.makeTranslation(x - w / 2 + (i + 0.5) * (w / n), 1.35, 0.95); g.setMatrixAt(i, m); }
+      g.castShadow = true;
+      gate.add(g);
+      for (const y of [0.15, 1.4, 2.6]) box(w, 0.08, 0.08, barM, x, y, 0.95);
+    };
+    gatePanel(-half + 0.5, 0.9);
+    gatePanel(half - 0.5, 0.9);
+    gatePanel(half + 3.6, 3.2);
+    // 기둥 사이 파란 현수막
+    const banner = canvasTex(1024, 128, (g, W, H) => {
+      g.fillStyle = '#2f43b8'; g.fillRect(0, 0, W, H);
+      g.strokeStyle = '#ffffff'; g.lineWidth = 6; g.strokeRect(8, 8, W - 16, H - 16);
+      g.fillStyle = '#ffffff'; g.font = '800 58px "Pretendard Variable", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('성신여자대학교 수정캠퍼스', W / 2, 60);
+      g.fillStyle = '#ffd34d'; g.font = '800 48px sans-serif'; g.fillText('환', 70, 64); g.fillText('영', W - 70, 64);
+    });
+    const bm = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, 1.05), new THREE.MeshStandardMaterial({ map: banner, side: THREE.DoubleSide, roughness: 0.7 }));
+    bm.position.set(0, 4.3, -0.2);
+    gate.add(bm);
+    this.group.add(gate);
   }
 
   /* ── 행인 ─────────────────────────────────────── */
