@@ -21,7 +21,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
   document.documentElement.classList.add('embed-mode');
 }
 </script>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=help-20261201">
 <link rel="stylesheet" href="css/web.css">
 <style>
   html.embed-mode { --top: 0px; }
@@ -216,62 +216,81 @@ if (document.documentElement.classList.contains('embed-mode')) {
 </dialog>
 
 <!-- 조작법 -->
-<dialog id="helpDlg" class="help">
+<dialog id="helpDlg" class="help" aria-labelledby="helpTitle">
   <form method="dialog">
-    <h3>조작법</h3>
-    <p>키보드, 마우스, 카메라 손 제스처, 또는 TouchDesigner로 조작할 수 있어요.</p>
-    <div class="cols">
+    <header class="help-head">
+      <span class="help-logo" aria-hidden="true">🧭</span>
       <div>
-        <h4>공통 키보드</h4>
-        <ul>
-          <li><span>웹 ↔ 3D 지도</span><span><kbd>M</kbd></span></li>
-          <li><span>지도 테마</span><span><kbd>F</kbd> / <kbd>Shift</kbd>+<kbd>F</kbd></span></li>
-          <li><span>손 제스처 카메라</span><span><kbd>C</kbd></span></li>
-          <li><span>검색</span><span><kbd>/</kbd></span></li>
-          <li><span>닫기</span><span><kbd>Esc</kbd></span></li>
-          <li><span>조작법</span><span><kbd>?</kbd></span></li>
-        </ul>
-        <h4 style="margin-top:14px">웹 목록</h4>
-        <ul>
-          <li><span>카드 이동</span><span><kbd>←</kbd><kbd>→</kbd> / <kbd>J</kbd><kbd>K</kbd></span></li>
-          <li><span>상세 열기</span><span><kbd>Enter</kbd></span></li>
-        </ul>
+        <h3 id="helpTitle">조작법</h3>
+        <p>키보드 · 마우스 · 손 제스처로 지도를 움직여 보세요</p>
       </div>
-      <div>
-        <h4>3D 지도</h4>
-        <ul>
-          <li><span>이동</span><span><kbd>←↑↓→</kbd> / <kbd>WASD</kbd></span></li>
-          <li><span>회전</span><span><kbd>Q</kbd> <kbd>E</kbd></span></li>
-          <li><span>기울기</span><span><kbd>PgUp</kbd> <kbd>PgDn</kbd></span></li>
-          <li><span>확대 · 축소</span><span><kbd>Z</kbd> <kbd>X</kbd> / 휠</span></li>
-          <li><span>다음 · 이전 공간</span><span><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd></span></li>
-          <li><span>상세 보기</span><span><kbd>Enter</kbd></span></li>
-          <li><span>자동 투어</span><span><kbd>Space</kbd></span></li>
-          <li><span>처음 시점</span><span><kbd>H</kbd></span></li>
-        </ul>
-        <h4 style="margin-top:14px">🚶 걷기 모드 (<kbd>G</kbd>)</h4>
-        <ul>
-          <li><span>이동 · 달리기</span><span><kbd>↑</kbd><kbd>↓</kbd> · <kbd>Shift</kbd></span></li>
-          <li><span>회전 · 점프</span><span><kbd>←</kbd><kbd>→</kbd> · <kbd>Space</kbd></span></li>
-          <li><span>1인칭 ↔ 3인칭</span><span><kbd>V</kbd> / 👍 1초</span></li>
-          <li><span>목적지 · 자동 걷기</span><span><kbd>Tab</kbd> · <kbd>N</kbd></span></li>
-          <li><span>손 조이스틱</span><span>☝️ 가리킨 채 위·아래·좌·우</span></li>
-          <li><span>스킨 · 사진 · 소리</span><span><kbd>O</kbd> · <kbd>K</kbd> · <kbd>B</kbd></span></li>
-          <li><span>시간대 (리얼 스트리트)</span><span><kbd>L</kbd></span></li>
-        </ul>
-        <h4 style="margin-top:14px">손 제스처</h4>
-        <ul>
-          <li><span>🖐 좌우 스와이프</span><span>필터 변경</span></li>
-          <li><span>🤏 핀치 / 끌기</span><span>클릭 · 이동</span></li>
-          <li><span>✊ 주먹 끌기</span><span>회전</span></li>
-          <li><span>✌️ 1초</span><span>웹 ↔ 3D</span></li>
-        </ul>
+      <button class="help-x" value="close" aria-label="닫기">✕</button>
+    </header>
+    <div class="help-grid">
+      <div class="help-col">
+        <section class="help-card">
+          <h4><span class="ic" aria-hidden="true">⌨️</span>공통 키보드</h4>
+          <ul>
+            <li><span>웹 ↔ 3D 지도</span><span><kbd>M</kbd></span></li>
+            <li><span>지도 테마</span><span><kbd>F</kbd><i>/</i><kbd>Shift</kbd><i>+</i><kbd>F</kbd></span></li>
+            <li><span>손 제스처 카메라</span><span><kbd>C</kbd></span></li>
+            <li><span>검색</span><span><kbd>/</kbd></span></li>
+            <li><span>닫기</span><span><kbd>Esc</kbd></span></li>
+            <li><span>조작법</span><span><kbd>?</kbd></span></li>
+          </ul>
+        </section>
+        <section class="help-card">
+          <h4><span class="ic" aria-hidden="true">🗂️</span>웹 목록</h4>
+          <ul>
+            <li><span>카드 이동</span><span><kbd>←</kbd><kbd>→</kbd><i>/</i><kbd>J</kbd><kbd>K</kbd></span></li>
+            <li><span>상세 열기</span><span><kbd>Enter</kbd></span></li>
+          </ul>
+        </section>
+        <section class="help-card">
+          <h4><span class="ic" aria-hidden="true">🖐</span>손 제스처</h4>
+          <ul>
+            <li><span>🖐 좌우 스와이프</span><span class="txt">필터 변경</span></li>
+            <li><span>🤏 핀치 · 끌기</span><span class="txt">클릭 · 이동</span></li>
+            <li><span>✊ 주먹 끌기</span><span class="txt">회전</span></li>
+            <li><span>✌️ 1초 유지</span><span class="txt">웹 ↔ 3D</span></li>
+          </ul>
+        </section>
+      </div>
+      <div class="help-col">
+        <section class="help-card">
+          <h4><span class="ic" aria-hidden="true">🗺️</span>3D 지도</h4>
+          <ul>
+            <li><span>이동</span><span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></span></li>
+            <li><span>회전</span><span><kbd>Q</kbd><kbd>E</kbd></span></li>
+            <li><span>기울기</span><span><kbd>PgUp</kbd><kbd>PgDn</kbd></span></li>
+            <li><span>확대 · 축소</span><span><kbd>Z</kbd><kbd>X</kbd><i>/</i><span class="txt">휠</span></span></li>
+            <li><span>다음 · 이전 공간</span><span><kbd>Tab</kbd><i>/</i><kbd>Shift</kbd><i>+</i><kbd>Tab</kbd></span></li>
+            <li><span>상세 보기</span><span><kbd>Enter</kbd></span></li>
+            <li><span>자동 투어</span><span><kbd>Space</kbd></span></li>
+            <li><span>처음 시점</span><span><kbd>H</kbd></span></li>
+          </ul>
+        </section>
+        <section class="help-card walk">
+          <h4><span class="ic" aria-hidden="true">🚶</span>걷기 모드 <kbd>G</kbd></h4>
+          <ul>
+            <li><span>앞뒤 이동 · 달리기</span><span><kbd>↑</kbd><kbd>↓</kbd><i>·</i><kbd>Shift</kbd></span></li>
+            <li><span>방향 바꾸기 · 점프</span><span><kbd>←</kbd><kbd>→</kbd><i>·</i><kbd>Space</kbd></span></li>
+            <li><span>1인칭 ↔ 3인칭</span><span><kbd>V</kbd><i>/</i><span class="txt">👍 1초</span></span></li>
+            <li><span>목적지 · 자동 걷기</span><span><kbd>Tab</kbd><i>·</i><kbd>N</kbd></span></li>
+            <li><span>손 조이스틱</span><span class="txt">☝️ 가리킨 채 상하좌우</span></li>
+            <li><span>스킨 · 사진 · 소리</span><span><kbd>O</kbd><kbd>K</kbd><kbd>B</kbd></span></li>
+            <li><span>시간대 (리얼 스트리트)</span><span><kbd>L</kbd></span></li>
+          </ul>
+        </section>
       </div>
     </div>
-    <div class="row"><button class="btn sm primary" value="ok">알겠어요</button></div>
+    <div class="help-foot">
+      <span>언제든 <kbd>?</kbd> 를 누르면 다시 볼 수 있어요</span>
+      <button class="btn primary" value="ok">알겠어요</button>
+    </div>
   </form>
 </dialog>
 
-<script type="module" src="js/app.js?v=unlock-sound-20261201"></script>
+<script type="module" src="js/app.js?v=help-20261201"></script>
 </body>
 </html>
