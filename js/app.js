@@ -1628,7 +1628,8 @@ function bind() {
   $('#btnWalkExit').addEventListener('click', () => toggleWalk(false));
   $('#btnView').addEventListener('click', () => toggleView());
   $('#btnAuto').addEventListener('click', toggleAuto);
-  $('#btnTarget').addEventListener('click', () => nextTarget(1));
+  // 하단 바 테마 버튼 — 누를 때마다 다음 테마 (목적지는 Tab 키로)
+  $('#btnWalkTheme').addEventListener('click', () => setFilter(state.filter + 1, { dir: 1 }));
   $('#btnOutfit').addEventListener('click', changeOutfit);
   bindFriends();
   $('#btnPhoto').addEventListener('click', () => togglePhoto());
