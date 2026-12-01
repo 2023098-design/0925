@@ -21,7 +21,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
   document.documentElement.classList.add('embed-mode');
 }
 </script>
-<link rel="stylesheet" href="css/style.css?v=friends-20261201">
+<link rel="stylesheet" href="css/style.css?v=chat-20261201">
 <link rel="stylesheet" href="css/web.css">
 <style>
   html.embed-mode { --top: 0px; }
@@ -145,6 +145,13 @@ if (document.documentElement.classList.contains('embed-mode')) {
       <div class="road-sign" id="roadSign" aria-live="polite"><small>지금 걷는 길</small><b id="roadName">성신여대입구역</b></div>
       <div class="shop-tag" id="shopTag" aria-live="polite"></div>
       <div class="minimap-wrap"><canvas class="minimap" id="minimap" width="360" height="360" aria-label="미니맵 — 누르면 길 안내" title="누르면 길 안내 지도가 열려요" role="button" tabindex="0"></canvas><img class="walk-avatar" id="walkAvatar" alt="내 캐릭터"></div>
+      <div class="chat" id="chatBox" hidden>
+        <ol class="chat-log" id="chatLog" aria-live="polite" aria-label="친구 채팅"></ol>
+        <form class="chat-form" id="chatForm" autocomplete="off">
+          <input id="chatInput" maxlength="80" placeholder="💬 Enter 를 눌러 채팅" aria-label="채팅 입력">
+          <button class="chat-send" aria-label="보내기">↑</button>
+        </form>
+      </div>
       <div class="walk-bar" role="toolbar" aria-label="걷기 조작">
         <button id="btnView" title="1인칭(내 눈)으로 보기 (V)">👁<span class="lb">1인칭으로</span><kbd>V</kbd></button>
         <button id="btnTarget" title="다음 목적지 (Tab)">🧭<span class="lb">목적지</span><kbd>Tab</kbd></button>
@@ -322,6 +329,6 @@ if (document.documentElement.classList.contains('embed-mode')) {
   </form>
 </dialog>
 
-<script type="module" src="js/app.js?v=friends-20261201"></script>
+<script type="module" src="js/app.js?v=chat-20261201"></script>
 </body>
 </html>

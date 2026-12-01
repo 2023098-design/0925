@@ -55,6 +55,44 @@ function nameTag(text) {
   return sp;
 }
 
+// 말풍선 — 흰 둥근 상자 + 아래 꼬리, 한 줄 14자 정도 · 최대 3줄
+const BUBBLE_MS = 6000;
+function bubbleSprite(text) {
+  const font = '500 40px Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif';
+  const g0 = document.createElement('canvas').getContext('2d');
+  g0.font = font;
+  const maxW = 560;
+  const lines = [];
+  let line = '';
+  for (const ch of text) {
+    if (g0.measureText(line + ch).width > maxW) { lines.push(line); line = ch; } else line += ch;
+  }
+  if (line) lines.push(line);
+  if (lines.length > 3) { lines.length = 3; lines[2] = lines[2].slice(0, -1) + '…'; }
+  const w = Math.ceil(Math.max(...lines.map((l) => g0.measureText(l).width))) + 56;
+  const h = lines.length * 52 + 36;
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h + 22;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#fff';
+  g.strokeStyle = 'rgba(20, 18, 40, .18)';
+  g.lineWidth = 3;
+  g.beginPath(); g.roundRect(2, 2, w - 4, h - 4, 30); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(w / 2 - 16, h - 4); g.lineTo(w / 2, h + 18); g.lineTo(w / 2 + 16, h - 4); g.closePath(); g.fill();
+  g.font = font;
+  g.fillStyle = '#1f1b2e';
+  g.textBaseline = 'middle';
+  lines.forEach((l, i) => g.fillText(l, 28, 18 + 26 + i * 52));
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  const s = 0.0042;
+  sp.scale.set(cv.width * s, cv.height * s, 1);
+  sp.center.set(0.5, 0);           // 아래 꼬리 끝이 머리 위에 오게
+  sp.renderOrder = 21;
+  return sp;
+}
+
 export class Friends {
   constructor(getMap, cb = {}) {
     this.getMap = getMap;       // 지도가 늦게 만들어질 수 있어 함수로 받음
@@ -129,7 +167,48 @@ export class Friends {
     } else if (m.t === 'name') {
       const p = this.peers.get(m.id);
       if (p) { p.name = m.name; this.dropModel(p); this.cb.onChange?.(); }
+    } else if (m.t === 'chat') {
+      const p = this.peers.get(m.id);
+      if (p) { p.bubble = { text: m.text, until: performance.now() + BUBBLE_MS }; p.bubbleShown = null; }
+      this.cb.onChat?.(m.name, m.text, false);
     }
+  }
+
+  // 채팅 보내기 — 내 머리 위에도 말풍선. 실패하면 이유를 돌려줌
+  async say(text) {
+    text = String(text).replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (!text || !this.room) return null;
+    try {
+      const r = await fetch(`${SERVER}/api/mp/chat`, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ room: this.room, id: this.id, text }),
+      });
+      if (r.status === 429) return '조금 천천히 보내 주세요';
+      if (!r.ok) return '메시지를 보내지 못했어요';
+    } catch { return '메시지를 보내지 못했어요'; }
+    this.myBubble = { text, until: performance.now() + BUBBLE_MS };
+    this.myBubbleShown = null;
+    this.cb.onChat?.(this.name || '친구', text, true);
+    return null;
+  }
+
+  // 말풍선 달기 · 떼기 (model 위 y 높이에). 같은 말이면 다시 그리지 않음
+  syncBubble(model, bubble, y, holder, key) {
+    const live = bubble && performance.now() < bubble.until ? bubble : null;
+    if (holder[key] && (!live || holder[key].userData.bubble !== live || holder[key].parent !== model)) {
+      holder[key].removeFromParent();
+      holder[key].material.map.dispose(); holder[key].material.dispose();
+      holder[key] = null;
+    }
+    if (live && model && !holder[key]) {
+      const sp = bubbleSprite(live.text);
+      sp.position.y = y;
+      sp.userData.bubble = live;
+      model.add(sp);
+      holder[key] = sp;
+    }
+    // 사라지기 직전 0.4초는 흐려지게
+    if (holder[key]) holder[key].material.opacity = Math.min(1, (live.until - performance.now()) / 400);
   }
   upsert(id, name, s) {
     if (id === this.id) return null;
@@ -230,6 +309,9 @@ export class Friends {
       animPerson(m, amt, dt, s.sp, s.sp > 2.3);
       if (s.sit) sitRealPerson(m, p.cur.y, 0.47, now / 1000);
       if (m.userData.shadow) m.userData.shadow.visible = !s.sit;
+      this.syncBubble(m, p.bubble, 2.3, p, 'bubbleSp');     // 이름표 위에 말풍선
     }
+    // 내 말풍선 (3인칭일 때 내 캐릭터 머리 위)
+    if (w?.model) this.syncBubble(w.model, this.myBubble, 2.05, this, 'myBubbleSp');
   }
 }

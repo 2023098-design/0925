@@ -853,6 +853,8 @@ function onKey(e) {
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key;
   if (k === 'm' || k === 'M') { setMode(state.mode === 'web' ? 'map' : 'web'); return; }
+  // 친구와 같이 걷는 중이면 Enter = 채팅 입력
+  if (k === 'Enter' && friends?.room && map?.walking) { e.preventDefault(); held.clear(); $('#chatInput').focus(); return; }
   // 매장 안에서는 F = 의자에 앉기 · 일어나기, R = 메뉴 · 게시판 창
   if ((k === 'f' || k === 'F') && map?.walking && map.walker.room) { map.walker.toggleSeat(); return; }
   if ((k === 'r' || k === 'R') && map?.walking && map.walker.room) { openCafePanel(); return; }
@@ -1347,8 +1349,21 @@ async function ensureFriends() {
     onLeave: (name) => toast(`👋 ${name} 님이 나갔어요`),
     onChange: syncFriends,
     onError: (msg) => toast(`⚠️ ${msg}`),
+    onChat: addChatLine,
   });
   return friends;
+}
+// 채팅 기록 — 최근 6줄, 12초 뒤 흐려짐 (입력 중이거나 마우스를 올리면 다시 보임)
+function addChatLine(name, text, mine) {
+  const li = document.createElement('li');
+  li.className = mine ? 'mine' : '';
+  const who = document.createElement('b');
+  who.textContent = name;
+  li.append(who, document.createTextNode(text));
+  const log = $('#chatLog');
+  log.append(li);
+  while (log.children.length > 6) log.firstElementChild.remove();
+  setTimeout(() => li.classList.add('old'), 12000);
 }
 // 버튼 이름 · 창 내용 맞추기
 function syncFriends() {
@@ -1356,6 +1371,7 @@ function syncFriends() {
   const inRoom = !!f?.room;
   $('#btnFriends .lb').textContent = inRoom ? `친구 ${f.count}명` : '친구 초대';
   $('#btnFriends').classList.toggle('on', inRoom);
+  $('#chatBox').hidden = !inRoom;
   $('#fdOut').hidden = inRoom;
   $('#fdIn').hidden = !inRoom;
   if (!inRoom) return;
@@ -1412,6 +1428,21 @@ function bindFriends() {
     });
   }
   $('#fdLeave').addEventListener('click', () => { friends?.leave(); toast('방에서 나왔어요'); });
+  // 채팅 보내기 — 보낸 뒤에는 입력 칸에서 나와 바로 다시 걸을 수 있게
+  $('#chatForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const input = $('#chatInput');
+    const text = input.value.trim();
+    // 먼저 입력 칸에서 나가 한글 조합을 끝낸 뒤 비움 (맥에서 마지막 글자가 남는 문제 방지)
+    input.blur();
+    input.value = '';
+    setTimeout(() => { input.value = ''; }, 0);
+    if (!text) return;
+    const err = await friends?.say(text);
+    if (err) { toast(`⚠️ ${err}`); input.value = text; }
+  });
+  $('#chatInput').addEventListener('focus', () => { held.clear(); $('#chatBox').classList.add('typing'); });
+  $('#chatInput').addEventListener('blur', () => $('#chatBox').classList.remove('typing'));
   // 초대 링크로 들어왔으면 바로 안내 창
   const room = new URLSearchParams(location.search).get('room');
   if (room && /^[a-z0-9]{4,12}$/.test(room)) setTimeout(() => openFriends(room), 600);
