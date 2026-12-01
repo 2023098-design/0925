@@ -322,7 +322,8 @@ class Viewer {
     // 키: 열려 있는 동안 지도 · 걷기 키보다 먼저
     this.onKey = (e) => {
       if (!this.on) return;
-      const k = e.key;
+      // 한글 자판 상태에서도 A · D 가 되게 키보드 자리(KeyA · KeyD)로 읽음
+      const k = /^[ㄱ-ㆎ]$/.test(e.key) && /^Key[A-Z]$/.test(e.code ?? '') ? e.code.slice(3).toLowerCase() : e.key;
       if (k === 'ArrowRight' || k === 'ArrowDown' || k === 'd' || k === 'D') { this.step(1); }
       else if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'a' || k === 'A') { this.step(-1); }
       else if (k === 'Escape') { this.close(); }

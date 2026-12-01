@@ -834,6 +834,16 @@ function onInput(e) {
 
 /* ── 키보드 ─────────────────────────────────────────────── */
 const held = new Set();
+// 한글 자판 상태여도 영어 단축키로 읽기: 'ㅎ'(또는 조합 중 'Process')를 눌렀으면 키보드 자리(KeyG)를 보고 'g'로
+// Shift 를 누른 채면 대문자 (예: Shift+F = 'F')
+function keyOf(e) {
+  const k = e.key;
+  if ((k === 'Process' || /^[ㄱ-ㆎ가-힣]$/.test(k)) && /^Key[A-Z]$/.test(e.code ?? '')) {
+    const letter = e.code.slice(3);
+    return e.shiftKey ? letter : letter.toLowerCase();
+  }
+  return k;
+}
 function onKey(e) {
   const tag = (e.target.tagName || '').toLowerCase();
   const typing = ['input', 'textarea', 'select'].includes(tag) || e.target.isContentEditable;
@@ -851,7 +861,7 @@ function onKey(e) {
     return;
   }
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
-  const k = e.key;
+  const k = keyOf(e);
   if (k === 'm' || k === 'M') { setMode(state.mode === 'web' ? 'map' : 'web'); return; }
   // 친구와 같이 걷는 중이면 Enter = 채팅 입력
   if (k === 'Enter' && friends?.room && map?.walking) { e.preventDefault(); held.clear(); $('#chatInput').focus(); return; }
@@ -1632,7 +1642,7 @@ function bind() {
   $('#btnZoomIn').addEventListener('click', () => map?.zoomBy(0.75));
   $('#btnZoomOut').addEventListener('click', () => map?.zoomBy(1.33));
   document.addEventListener('keydown', onKey);
-  document.addEventListener('keyup', (e) => { held.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key); });
+  document.addEventListener('keyup', (e) => { const k = keyOf(e); held.delete(k.length === 1 ? k.toLowerCase() : k); });
   addEventListener('blur', () => held.clear());
   addEventListener('popstate', route);
   addEventListener('hashchange', route);
