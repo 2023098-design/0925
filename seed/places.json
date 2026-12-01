@@ -112,7 +112,7 @@
   {
     "id": 12,
     "name": "마이스페이스",
-    "category": "카페",
+    "category": "스터디카페",
     "address": "서울 성북구 보문로34길 72 1층",
     "photo": "./images/places/my-space.jpg",
     "tags": ["캠퍼스 앞"],
