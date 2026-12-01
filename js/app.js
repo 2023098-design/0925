@@ -1494,9 +1494,6 @@ function toggleSound() {
     return;
   }
   const on = sound.toggle();
-  $('#btnSound').setAttribute('aria-pressed', String(on));
-  $('#btnSound .lb').textContent = on ? '소리 켬' : '소리';
-  $('#btnSound').firstChild.textContent = on ? '🔊' : '🔈';
   toast(on ? '🔊 거리 소리 켜짐 (발소리 · 차 소리)' : '🔈 소리 꺼짐');
 }
 
@@ -1633,7 +1630,6 @@ function bind() {
   $('#btnOutfit').addEventListener('click', changeOutfit);
   bindFriends();
   $('#btnPhoto').addEventListener('click', () => togglePhoto());
-  $('#btnSound').addEventListener('click', toggleSound);
   $('#btnShot').addEventListener('click', savePhoto);
   $('#btnPhotoExit').addEventListener('click', () => togglePhoto(false));
   $('#btnReset').addEventListener('click', () => map?.reset());
