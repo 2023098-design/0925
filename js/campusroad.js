@@ -11,7 +11,7 @@ import * as THREE from 'three';
 // 길: A(정문 안쪽) → B(성신관 앞 마당 서쪽 끝) · 폭 · 마당
 const A = new THREE.Vector2(186, -15.6), B = new THREE.Vector2(240, -31.5);
 const HALF = 5.2;                                   // 길 반폭 (차도 + 인도)
-const TOP = 3.4;                                    // 마당 높이 (m)
+const TOP = 5.2;                                    // 마당 높이 (m) — 정문에서 약 56m 동안 5.2m 올라감 (평균 약 9%)
 const TERR = { x0: 238, x1: 290, z0: -38.6, z1: -24.8 };
 
 function canvasTex(w, h, draw) {
@@ -26,8 +26,8 @@ function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 10139
 const dir = B.clone().sub(A), LEN = dir.length(); dir.normalize();
 const nrm = new THREE.Vector2(dir.y, -dir.x);       // 길 왼쪽(북쪽) 방향 (오르막을 올라갈 때 왼쪽)
 const ease = (t) => t * t * (3 - 2 * t);
-// 길 위 높이: 정문 쪽 0 → 마당 쪽 TOP (처음 · 끝은 완만하게)
-const rampY = (t) => TOP * (0.15 * t + 0.85 * ease(t));
+// 길 위 높이: 정문 쪽 0 → 마당 쪽 TOP. 가운데가 가장 가파르고 처음 · 끝은 조금 완만하게
+const rampY = (t) => TOP * (0.4 * t + 0.6 * ease(t));
 
 export function slopeAt(x, z) {
   if (x > TERR.x0 && x < TERR.x1 && z > TERR.z0 && z < TERR.z1) return TOP;

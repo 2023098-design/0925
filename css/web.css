@@ -279,6 +279,11 @@ body.mode-map .sheet .detailPhoto.noimg { display: flex; align-items: center; ju
 .kg-more:hover { background: #e6f9fe; }
 body.walking .keyInfoBtn { top: calc(var(--top) + 112px); right: 20px; }
 body.walking .keyGuide { top: calc(var(--top) + 154px); max-height: calc(100dvh - var(--top) - 154px - 90px); }
+/* 넓은 화면의 걷기 모드: 도움말 버튼을 오른쪽 위 프로필 버튼 바로 밑에 */
+@media (min-width: 721px) {
+  body.walking .keyInfoBtn { top: calc(var(--top) + 10px); right: 20px; }
+  body.walking .keyGuide { top: calc(var(--top) + 54px); max-height: calc(100dvh - var(--top) - 54px - 90px); }
+}
 
 /* 3D 맵 라벨(공간 이름표)이 왼쪽 목록 · 버튼 위로 올라오지 않게:
    라벨 층을 하나의 층으로 묶고, 지도 UI 층을 그 위에 둡니다 */

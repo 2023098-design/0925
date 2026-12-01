@@ -22,7 +22,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
 }
 </script>
 <link rel="stylesheet" href="css/style.css?v=keyguide-20261201">
-<link rel="stylesheet" href="css/web.css?v=keyguide-20261201">
+<link rel="stylesheet" href="css/web.css?v=enter-chat-20261201">
 <style>
   html.embed-mode { --top: 0px; }
   html.embed-mode .site-header { display: none !important; }
@@ -134,7 +134,6 @@ if (document.documentElement.classList.contains('embed-mode')) {
             <dt><kbd>Q</kbd><kbd>E</kbd></dt><dd>회전</dd>
             <dt><kbd>Z</kbd><kbd>X</kbd></dt><dd>확대 · 축소</dd>
             <dt><kbd>Tab</kbd></dt><dd>다음 공간으로</dd>
-            <dt><kbd>Enter</kbd></dt><dd>공간 상세 보기</dd>
             <dt><kbd>Space</kbd></dt><dd>자동 투어</dd>
             <dt><kbd>U</kbd></dt><dd>위에서 내려다보기</dd>
             <dt><kbd>R</kbd></dt><dd>처음 시점으로</dd>
@@ -168,7 +167,7 @@ if (document.documentElement.classList.contains('embed-mode')) {
           <h5><span aria-hidden="true">👥</span>친구와 같이</h5>
           <dl>
             <dt><span class="kg-btn">친구 초대</span></dt><dd>초대 링크 만들기</dd>
-            <dt><kbd>Enter</kbd></dt><dd>채팅 (친구와 같이 있을 때)</dd>
+            <dt><kbd>Enter</kbd></dt><dd>채팅 (걷기 모드 · 혼자여도 돼요)</dd>
           </dl>
         </section>
         <section class="kg-sec">
@@ -197,7 +196,7 @@ if (document.documentElement.classList.contains('embed-mode')) {
       <div class="road-sign" id="roadSign" aria-live="polite"><small>지금 걷는 길</small><b id="roadName">성신여대입구역</b></div>
       <div class="shop-tag" id="shopTag" aria-live="polite"></div>
       <div class="minimap-wrap"><canvas class="minimap" id="minimap" width="360" height="360" aria-label="미니맵 — 누르면 길 안내" title="누르면 길 안내 지도가 열려요" role="button" tabindex="0"></canvas><img class="walk-avatar" id="walkAvatar" alt="내 캐릭터"></div>
-      <div class="chat" id="chatBox" hidden>
+      <div class="chat" id="chatBox">
         <ol class="chat-log" id="chatLog" aria-live="polite" aria-label="친구 채팅"></ol>
         <form class="chat-form" id="chatForm" autocomplete="off">
           <input id="chatInput" maxlength="80" placeholder="💬 Enter 를 눌러 채팅" aria-label="채팅 입력">
@@ -325,7 +324,6 @@ if (document.documentElement.classList.contains('embed-mode')) {
             <li><span>기울기</span><span><kbd>PgUp</kbd><kbd>PgDn</kbd></span></li>
             <li><span>확대 · 축소</span><span><kbd>Z</kbd><kbd>X</kbd><i>/</i><span class="txt">휠</span></span></li>
             <li><span>다음 · 이전 공간</span><span><kbd>Tab</kbd><i>/</i><kbd>Shift</kbd><i>+</i><kbd>Tab</kbd></span></li>
-            <li><span>상세 보기</span><span><kbd>Enter</kbd></span></li>
             <li><span>자동 투어</span><span><kbd>Space</kbd></span></li>
             <li><span>처음 시점</span><span><kbd>H</kbd></span></li>
           </ul>
@@ -336,6 +334,7 @@ if (document.documentElement.classList.contains('embed-mode')) {
             <li><span>앞뒤 이동 · 달리기</span><span><kbd>↑</kbd><kbd>↓</kbd><i>·</i><kbd>Shift</kbd></span></li>
             <li><span>방향 바꾸기 · 점프</span><span><kbd>←</kbd><kbd>→</kbd><i>·</i><kbd>Space</kbd></span></li>
             <li><span>1인칭 ↔ 3인칭</span><span><kbd>V</kbd><i>/</i><span class="txt">👍 1초</span></span></li>
+            <li><span>채팅 · 말풍선</span><span><kbd>Enter</kbd></span></li>
             <li><span>목적지 · 자동 걷기</span><span><kbd>Tab</kbd><i>·</i><kbd>N</kbd></span></li>
             <li><span>손 조이스틱</span><span class="txt">☝️ 가리킨 채 상하좌우</span></li>
             <li><span>스킨 · 사진 · 소리</span><span><kbd>O</kbd><kbd>K</kbd><kbd>B</kbd></span></li>
@@ -381,6 +380,6 @@ if (document.documentElement.classList.contains('embed-mode')) {
   </form>
 </dialog>
 
-<script type="module" src="js/app.js?v=korean-keys-20261201"></script>
+<script type="module" src="js/app.js?v=hill-20261201"></script>
 </body>
 </html>

@@ -863,8 +863,8 @@ function onKey(e) {
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = keyOf(e);
   if (k === 'm' || k === 'M') { setMode(state.mode === 'web' ? 'map' : 'web'); return; }
-  // 친구와 같이 걷는 중이면 Enter = 채팅 입력
-  if (k === 'Enter' && friends?.room && map?.walking) { e.preventDefault(); held.clear(); $('#chatInput').focus(); return; }
+  // 걷기 모드에서 Enter = 채팅 입력 (혼자여도 됨). 가게 창은 열지 않음
+  if (k === 'Enter' && map?.walking) { e.preventDefault(); held.clear(); $('#chatInput').focus(); return; }
   // 매장 안에서는 F = 의자에 앉기 · 일어나기, R = 메뉴 · 게시판 창
   if ((k === 'f' || k === 'F') && map?.walking && map.walker.room) { map.walker.toggleSeat(); return; }
   if ((k === 'r' || k === 'R') && map?.walking && map.walker.room) { openCafePanel(); return; }
@@ -898,7 +898,6 @@ function onKey(e) {
     if (k === 'v' || k === 'V') { toggleView(); return; }
     if (k === 'n' || k === 'N') { toggleAuto(); return; }
     if (k === 'Tab') { e.preventDefault(); nextTarget(e.shiftKey ? -1 : 1); return; }
-    if (k === 'Enter') { const id = w.arrived || w.target || w.nearest?.id; if (id) openPlace(id, { fly: false }); return; }
     if (k === 'o' || k === 'O') { changeOutfit(); return; }
     if (k === 'i' || k === 'I') { toggleRoom(); return; }
     if (k === 'k' || k === 'K') { togglePhoto(); return; }
@@ -909,7 +908,6 @@ function onKey(e) {
   const movement = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D', 'q', 'e', 'Q', 'E', 'z', 'x', 'Z', 'X', '+', '-', '=', 'PageUp', 'PageDown'];
   if (movement.includes(k)) { e.preventDefault(); held.add(k.length === 1 ? k.toLowerCase() : k); map.stopTour(); $('#btnTour').setAttribute('aria-pressed', 'false'); return; }
   if (k === 'Tab') { e.preventDefault(); const id = map.next(e.shiftKey ? -1 : 1); if (id) openPlace(id); return; }
-  if (k === 'Enter') { const id = map.selectedId || map.hoverId; if (id) openPlace(id); return; }
   if (k === ' ') { e.preventDefault(); toggleTour(); return; }
   if (k === 'h' || k === 'H' || k === 'r' || k === 'R' || k === 'Home') { map.reset(); return; }
   if (k === 'u' || k === 'U') { map.topView(); return; }
@@ -1381,7 +1379,6 @@ function syncFriends() {
   const inRoom = !!f?.room;
   $('#btnFriends .lb').textContent = inRoom ? `친구 ${f.count}명` : '친구 초대';
   $('#btnFriends').classList.toggle('on', inRoom);
-  $('#chatBox').hidden = !inRoom;
   $('#fdOut').hidden = inRoom;
   $('#fdIn').hidden = !inRoom;
   if (!inRoom) return;
@@ -1448,7 +1445,8 @@ function bindFriends() {
     input.value = '';
     setTimeout(() => { input.value = ''; }, 0);
     if (!text) return;
-    const err = await friends?.say(text);
+    const f = await ensureFriends();
+    const err = f.room ? await f.say(text) : f.sayLocal(text);   // 혼자면 내 말풍선 · 기록에만
     if (err) { toast(`⚠️ ${err}`); input.value = text; }
   });
   $('#chatInput').addEventListener('focus', () => { held.clear(); $('#chatBox').classList.add('typing'); });

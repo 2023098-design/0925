@@ -132,7 +132,7 @@ export class Friends {
     es.onmessage = (e) => { try { this.onMessage(JSON.parse(e.data)); } catch { /* 깨진 메시지 무시 */ } };
     es.onerror = () => { if (es.readyState === EventSource.CLOSED && this.es === es) this.cb.onError?.('친구 서버에 연결하지 못했어요'); };
     this.lastKey = '';
-    requestAnimationFrame(this.loop);
+    this.startLoop();
     this.cb.onChange?.();
     return true;
   }
@@ -265,8 +265,33 @@ export class Friends {
     }
   }
 
+  // 혼자 걷는 중 — 서버로 보내지 않고 내 말풍선 · 기록에만
+  sayLocal(text) {
+    text = String(text).replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (!text) return null;
+    this.myBubble = { text, until: performance.now() + BUBBLE_MS };
+    this.cb.onChat?.(this.name || '나', text, true);
+    this.startLoop();
+    return null;
+  }
+
+  // 그리기 반복은 하나만 (혼자 ↔ 친구 방을 오가도 겹치지 않게)
+  startLoop() {
+    if (this.running) return;
+    this.running = true;
+    this.prev = performance.now();
+    requestAnimationFrame(this.loop);
+  }
+
   loop(now) {
-    if (!this.room) return;
+    if (!this.room) {
+      // 방이 없으면 내 말풍선만 그리고, 말풍선이 사라지면 멈춤
+      const w = this.getMap()?.walker;
+      if (w?.model) this.syncBubble(w.model, this.myBubble, 2.05, this, 'myBubbleSp');
+      if (this.myBubble && now < this.myBubble.until + 100) requestAnimationFrame(this.loop);
+      else this.running = false;
+      return;
+    }
     requestAnimationFrame(this.loop);
     const dt = Math.min(0.1, (now - this.prev) / 1000);
     this.prev = now;
