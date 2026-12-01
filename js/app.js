@@ -1294,7 +1294,9 @@ function onRoom(id, inside) {
     if (cafePanel.id !== id) return;
     const isCafe = !!cafePanel.menu[id];
     $('#cafeMenuTab').hidden = !isCafe;
-    $('#cafeTabLabel').textContent = isCafe ? '📋 메뉴 · 게시판' : '📋 게시판';
+    // 왼쪽 위 '☕ 메뉴' 탭은 일반 카페에만 (스터디카페 · 스터디 공간에는 없음)
+    $('#cafeTab').hidden = !isCafe;
+    $('#cafeTabLabel').textContent = '☕ 메뉴';
     cafePanel.tab = isCafe ? 'menu' : 'board'; cafePanel.switched = false;
     renderCafePanel(); openCafePanel(false);   // 들어갈 때 흰 창은 띄우지 않음 (게시판 앞에서 열기 · R 로 메뉴)
     loadMemos().then(syncBoard3D);
@@ -1544,7 +1546,13 @@ function bind() {
     if (md) { deleteMemo(+md.dataset.memodel); return; }
     const ctab = t.closest('[data-ctab]');
     if (ctab) { cafePanel.tab = ctab.dataset.ctab; renderCafePanel(); return; }
-    if (t.closest('#cafeTab')) { openCafePanel(true); return; }
+    // 메뉴 탭: 메뉴 창을 열고, 이미 메뉴가 열려 있으면 접기
+    if (t.closest('#cafeTab')) {
+      const showingMenu = !$('#cafeBody').hidden && cafePanel.tab === 'menu';
+      if (!showingMenu) { cafePanel.tab = 'menu'; renderCafePanel(); }
+      openCafePanel(!showingMenu);
+      return;
+    }
     if (t.closest('#cafeClose')) { openCafePanel(false); return; }
     const m3 = t.closest('[data-menu3d]');
     if (m3) { openMenu3DAt(+m3.dataset.menu3d); return; }

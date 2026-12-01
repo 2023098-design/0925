@@ -324,7 +324,7 @@ body.walking .keyGuide { top: calc(var(--top) + 154px); max-height: calc(100dvh 
 body.inroom .compass { opacity: 0; pointer-events: none; }
 
 /* 매장 안 왼쪽 — 리뷰 · 메뉴 창 (펼치기 · 접기) */
-.cafePanel { position: absolute; left: 14px; top: calc(var(--top, 68px) + 84px); bottom: 214px; width: min(340px, calc(100vw - 28px)); display: flex; flex-direction: column; align-items: flex-start; pointer-events: none; z-index: 4; font-family: var(--r-font); }
+.cafePanel { position: absolute; left: 14px; top: calc(var(--top, 68px) + 84px); bottom: 266px; width: min(340px, calc(100vw - 28px)); display: flex; flex-direction: column; align-items: flex-start; pointer-events: none; z-index: 4; font-family: var(--r-font); }
 .cafePanel > * { pointer-events: auto; }
 .cafeTab { border: 0; cursor: pointer; padding: 9px 14px; border-radius: 12px; background: rgba(255,255,255,.94); color: var(--r-ink); font: 700 13.5px var(--r-font); box-shadow: 0 8px 24px rgba(0,0,0,.25); }
 .cafeTab:hover { background: #fff; }
@@ -358,7 +358,7 @@ body.inroom .compass { opacity: 0; pointer-events: none; }
 .cafeScroll .rtag { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: var(--r-soft); color: var(--r-body); }
 .cafeScroll .writeBtn { width: 100%; margin-top: 4px; border: 0; cursor: pointer; padding: 10px; border-radius: 12px; font: 700 13.5px var(--r-font); color: #fff; background: linear-gradient(90deg, var(--r-cyan), var(--r-violet)); }
 .stars { color: var(--r-star); letter-spacing: 1px; }
-@media (max-width: 700px) { .cafePanel { bottom: 270px; } }
+@media (max-width: 700px) { .cafePanel { bottom: 376px; } }
 
 /* 메뉴 3D 보기 — 무대 + 조준경 모양 다이얼 */
 .m3d { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
