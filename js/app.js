@@ -959,7 +959,7 @@ async function toggleWalk(on, opts = {}) {
     if (!m) return;
     toast('🚶 캐릭터를 불러오는 중…');
     avatarOf = (await import('./walker.js')).avatarURL;
-    const w = await m.ensureWalker({ onFrame: walkFrame, onArrive, onStamp, onShop, onRoom, onSeat, onAutoRoom: (id) => toggleRoom(id), onStep: (run, surf) => sound.step(run, surf) });
+    const w = await m.ensureWalker({ onFrame: walkFrame, onArrive, onStamp, onShop, onRoom, onSeat, onAutoRoom: (id) => toggleRoom(id), onAutoStuck: () => { syncWalkButtons(); toast('🚧 길이 막혀 자동 걷기를 멈췄어요 — 방향키로 조금 움직인 뒤 N 을 다시 눌러 주세요'); }, onStep: (run, surf) => sound.step(run, surf) });
     const at = opts.at ? m.pins.get(opts.at)?.anchor : null;
     w.enter({ at: at ? w.freeNear(at.x + 25, at.z + 25, 90) : null, target: opts.target });
     if (!opts.keepSheet) closeSheet();

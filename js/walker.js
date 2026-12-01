@@ -306,6 +306,7 @@ export class Walker {
     this.target = id;
     this.forceArrive = null;
     this.path = [];
+    this.replans = 0; this.autoCheck = null; this.avoidSide = 0;     // 새 목적지면 막힘 기록 초기화
     if (!id) { this.trail.count = 0; this.map.showGuide?.(null); return; }
     const p = this.map.pins.get(id);
     if (!p) return;
@@ -319,23 +320,56 @@ export class Walker {
     this.room = null;           // 길 찾기는 지도 격자로
     if (rt && st && Math.hypot(P.x - st.x, P.z - st.z) < 30) {
       this.path = [P.clone().setY(0), ...rt.pts.map(([x, z]) => new THREE.Vector3(x, 0, z))];
-    } else this.path = this.findPath(P, this.freeNear(d.x, d.z, 40));
+    } else this.path = this.planPath(P, this.freeNear(d.x, d.z, 40));
     // 정해 둔 길이 입구(유리문 앞)보다 먼저 끝나면 문 앞까지 이어 줌
     const last = this.path[this.path.length - 1];
     if (last && Math.hypot(last.x - d.x, last.z - d.z) > 1.5) this.path.push(d.clone().setY(0));
+    // 건물을 뚫고 지나가는 구간(정해 둔 길 · 문 앞까지 이은 선)은 걸을 수 있는 길로 바꿈
+    if (this.path.length > 1) this.path = this.repairPath(this.path);
     this.room = room;
     this.drawTrail();
     this.map.showGuide?.(null);   // 큰 띠는 없이 점만
   }
 
   // 2m 격자 A* (8방향) — 보도 · 길을 좋아하도록
-  findPath(a, b) {
+  // 정해 둔 길(data/routes.json)의 구간이 건물을 뚫고 지나가면 그 구간만 격자 길 찾기로 바꿔 끼움
+  // (그대로 두면 자동 걷기가 벽에 대고 멈춤)
+  repairPath(pts) {
+    const clear = (a, b) => {
+      const L = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(L / 0.5);
+      for (let i = 1; i < n; i++) if (this.blocked(a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n, 0.25)) return false;
+      return true;
+    };
+    const out = [pts[0]];
+    for (let k = 1; k < pts.length; k++) {
+      // 점이 벽 안에 찍혀 있으면(벽에 붙은 가게 문 등) 가장 가까운 걸을 수 있는 자리로 옮김
+      const b = this.blocked(pts[k].x, pts[k].z, 0.25) ? this.freeNear(pts[k].x, pts[k].z, 8) : pts[k];
+      if (clear(out[out.length - 1], b)) { out.push(b); continue; }
+      // 막힌 구간의 시작점은 막다른 골목일 수 있어서 빼고, 그 앞 점에서 다시 찾음 (들어갔다 되돌아 나오지 않게)
+      if (out.length > 1) out.pop();
+      const sub = this.planPath(out[out.length - 1], b);
+      out.push(...(sub.length > 1 ? sub.slice(1) : [b]));
+    }
+    return out;
+  }
+  // 길 찾기 — 전봇대 · 가로수 · 주차된 차까지 피하는 길이 너무 돌아가지 않으면(1.3배 + 10m 이내) 그 길로,
+  // 아니면 벽만 피하는 길 (좁은 골목이면 벽과 거리를 줄여서 한 번 더)
+  planPath(a, b) {
+    const len = (p) => p.reduce((s, q, i) => (i ? s + Math.hypot(q.x - p[i - 1].x, q.z - p[i - 1].z) : 0), 0);
+    let plain = this.findPath(a, b, false, 0.8);
+    if (plain.length < 2) plain = this.findPath(a, b, false, 0.45);
+    const safe = this.findPath(a, b, true, 0.6);
+    if (safe.length > 1 && (plain.length < 2 || len(safe) <= len(plain) * 1.3 + 10)) return safe;
+    return plain;
+  }
+  // avoidProps: 전봇대 · 가로수 · 주차된 차도 피해서 · clear: 벽과 띄울 거리 (막혀서 다시 찾을 때 좁은 골목이면 줄임)
+  findPath(a, b, avoidProps = false, clear = 0.8) {
     const S = 2;
     const M = Math.ceil((R * 2) / S);
     const free = (i, j) => {
       if (i < 0 || j < 0 || i >= M || j >= M) return false;
       const x = i * S - R + 1, z = j * S - R + 1;
-      return !this.blocked(x, z, 0.8);
+      return !this.blocked(x, z, clear) && !(avoidProps && this.map.city?.collide?.(x, z, 0.7));
     };
     const toIJ = (p) => [clamp(Math.floor((p.x + R) / S), 0, M - 1), clamp(Math.floor((p.z + R) / S), 0, M - 1)];
     const [si, sj] = toIJ(a);
@@ -360,7 +394,9 @@ export class Walker {
       const i = n % M, j = (n / M) | 0;
       for (const [di, dj, c] of D) {
         const ni = i + di, nj = j + dj;
-        if (!free(ni, nj) || (di && dj && (!free(i + di, j) || !free(i, j + dj)))) continue;
+        // 목적지 칸은 벽에 붙은 문 앞이라 막혀 보여도 들어갈 수 있게 (안 그러면 길을 영영 못 찾음)
+        const isGoal = ni === ti && nj === tj;
+        if (!isGoal && (!free(ni, nj) || (di && dj && (!free(i + di, j) || !free(i, j + dj))))) continue;
         const k = nj * M + ni;
         const cx = ni * S + 1, cz = nj * S + 1;
         const hh = this.hgt[Math.min(N - 1, cz) * N + Math.min(N - 1, cx)];
@@ -374,6 +410,8 @@ export class Walker {
     const pts = [];
     for (let n = goal; n !== -1; n = came[n]) pts.push(new THREE.Vector3((n % M) * S - R + 1, 0, ((n / M) | 0) * S - R + 1));
     pts.reverse();
+    // 마지막 점은 칸 가운데가 아니라 실제 목적지(문 앞)로
+    if (pts.length) pts[pts.length - 1] = new THREE.Vector3(b.x, 0, b.z);
     // 지그재그 줄이기 (창 3칸 평균)
     for (let k = 1; k < pts.length - 1; k++) { pts[k].x = (pts[k - 1].x + pts[k].x * 2 + pts[k + 1].x) / 4; pts[k].z = (pts[k - 1].z + pts[k].z * 2 + pts[k + 1].z) / 4; }
     return pts;
@@ -555,6 +593,104 @@ export class Walker {
     return this.auto;
   }
 
+  // 자동 걷기 방향 — 길(점 이은 선) 위 내 위치에서 LOOK m 앞의 점을 따라감 (도착하면 null)
+  // · 이미 지나간 점은 버림 (그 점 근처를 꼭 지나지 않아도) → 꺾는 곳에서 멈춰 제자리 떨림 방지
+  // · 늘 '조금 앞'을 보므로 모퉁이를 크게 가로지르지 않고 길을 따라 돎
+  autoSteer() {
+    const LOOK = 3.5;
+    const P = this.pos, path = this.path;
+    // 모퉁이를 가로질러 이미 다음 구간 쪽에 와 있으면, 앞으로 3구간 중 가장 가까운 구간까지 지난 것으로 봄
+    // (이전 구간 기준으로 재면 '앞의 점'이 캐릭터 발밑에 찍혀 제자리에서 떨림)
+    const segDist = (a, b) => {
+      const abx = b.x - a.x, abz = b.z - a.z, L2 = abx * abx + abz * abz;
+      const t = L2 < 1e-6 ? 0 : clamp(((P.x - a.x) * abx + (P.z - a.z) * abz) / L2, 0, 1);
+      return Math.hypot(a.x + abx * t - P.x, a.z + abz * t - P.z);
+    };
+    let best = 0, bestD = Infinity;
+    for (let s = 0; s < Math.min(3, path.length - 1); s++) {
+      const d = segDist(path[s], path[s + 1]);
+      if (d < bestD - 0.05) { bestD = d; best = s; }
+    }
+    if (best > 0) path.splice(0, best);
+    while (path.length > 1) {
+      const a = path[0], b = path[1];
+      const abx = b.x - a.x, abz = b.z - a.z;
+      const L2 = abx * abx + abz * abz;
+      const t = L2 < 1e-6 ? 1 : ((P.x - a.x) * abx + (P.z - a.z) * abz) / L2;
+      if (t >= 1 || Math.hypot(b.x - P.x, b.z - P.z) < 1.2) path.shift(); else break;
+    }
+    const end = path[path.length - 1];
+    if (path.length === 1) return Math.hypot(end.x - P.x, end.z - P.z) < 1.2 ? null : end;
+    // 첫 구간 위 내 위치(수선의 발)에서 길을 따라 LOOK m 앞
+    const a = path[0], b = path[1];
+    const abx = b.x - a.x, abz = b.z - a.z;
+    const t = clamp(((P.x - a.x) * abx + (P.z - a.z) * abz) / (abx * abx + abz * abz), 0, 1);
+    let cx = a.x + abx * t, cz = a.z + abz * t, left = LOOK;
+    for (let k = 1; k < path.length; k++) {
+      const nx = path[k].x, nz = path[k].z;
+      const seg = Math.hypot(nx - cx, nz - cz);
+      if (seg >= left) {
+        const r = left / seg;
+        const x = cx + (nx - cx) * r, z = cz + (nz - cz) * r;
+        // 앞의 점이 너무 가까우면(길에서 벗어나 있을 때) 그 구간 끝점을 바로 봄
+        return Math.hypot(x - P.x, z - P.z) < 1 ? path[k] : { x, z };
+      }
+      left -= seg; cx = nx; cz = nz;
+    }
+    return end;
+  }
+  // 자동 걷기 중 앞에 전봇대 · 가로수 · 주차된 차가 있으면 옆으로 비켜 가는 방향으로 틀기
+  // (그대로 밀고 들어가면 충돌이 되밀어서 제자리에서 지직거림)
+  avoidProps(mx, mz) {
+    const city = this.map.city;
+    if (!city?.collide) return [mx, mz];
+    const hit = city.collide(this.pos.x + mx * 0.8, this.pos.z + mz * 0.8, BODY_R + 0.15);
+    if (!hit) { this.avoidSide = 0; return [mx, mz]; }
+    const hl = Math.hypot(hit[0], hit[1]) || 1;
+    const ox = hit[0] / hl, oz = hit[1] / hl;            // 장애물에서 멀어지는 방향
+    // 비켜 갈 쪽(왼쪽 · 오른쪽)은 한 번 정하면 장애물을 지날 때까지 유지 (좌우로 갈팡질팡 방지)
+    if (!this.avoidSide) this.avoidSide = (-oz * mx + ox * mz) >= 0 ? 1 : -1;
+    const tx = -oz * this.avoidSide, tz = ox * this.avoidSide;   // 장애물 옆을 따라 도는 방향
+    let nx = mx * 0.35 + tx * 0.8 + ox * 0.35, nz = mz * 0.35 + tz * 0.8 + oz * 0.35;
+    const nl = Math.hypot(nx, nz) || 1;
+    return [nx / nl, nz / nl];
+  }
+  // 바로 앞이 벽 · 건물 모서리면 좌우로 조금씩 틀어 보며 가장 가까운 트인 방향으로 (더듬이)
+  // 길 점이 모퉁이를 살짝 가로지를 때 벽에 대고 멈추지 않게
+  avoidWalls(mx, mz) {
+    const P = this.pos;
+    const open = (x, z) => !this.blocked(P.x + x * 0.6, P.z + z * 0.6) && !this.blocked(P.x + x * 1.2, P.z + z * 1.2);
+    if (open(mx, mz)) { this.wallSide = 0; return [mx, mz]; }
+    const base = Math.atan2(mx, mz);
+    const first = this.wallSide || 1;                      // 한 번 고른 쪽을 먼저 (좌우 왕복 방지)
+    for (const a of [0.3, 0.6, 0.9, 1.2, 1.5]) {
+      for (const s of [first, -first]) {
+        const x = Math.sin(base + a * s), z = Math.cos(base + a * s);
+        if (open(x, z)) { this.wallSide = s; return [x, z]; }
+      }
+    }
+    return [mx, mz];                                       // 다 막혔으면 그대로 (1초 뒤 길 다시 찾기)
+  }
+  // 막혔을 때 지금 자리에서 목적지 문 앞까지 길 다시 찾기 (3번 실패하면 자동 걷기 멈춤)
+  replanAuto() {
+    this.avoidSide = 0;
+    this.replans = (this.replans || 0) + 1;
+    const d = this.target ? this.goal(this.target) : null;
+    let path = [];
+    if (d && this.replans <= 3) {
+      const goal = this.freeNear(d.x, d.z, 40);
+      // 소품까지 피하는 길 → 안 되면 벽만 피하는 길 → 좁은 골목도 지나는 길 순서로 시도
+      for (const [props, clear] of [[true, 0.8], [false, 0.8], [false, 0.45]]) {
+        path = this.findPath(this.pos, goal, props, clear);
+        if (path.length) break;
+      }
+    }
+    if (!path.length) { this.auto = false; this.replans = 0; this.cb.onAutoStuck?.(); return; }
+    if (Math.hypot(path[path.length - 1].x - d.x, path[path.length - 1].z - d.z) > 1.5) path.push(d.clone().setY(0));
+    this.path = path;
+    this.drawTrail();
+  }
+
   // 원 모양 충돌 (소품) — 밀어내기
   pushOut(x, z) {
     const hit = this.map.city?.collide?.(x, z, BODY_R);
@@ -573,13 +709,21 @@ export class Walker {
     // 앉아 있을 때 움직이려 하면 일어남
     if (this.seat && Math.hypot(ix, iz) > 0.2) this.standUp();
     if (this.seat) { ix = 0; iz = 0; }
+    const autoFrom = this.auto && !this.room ? [this.pos.x, this.pos.z] : null;
     if (this.auto && this.path.length && !this.room) {
-      while (this.path.length > 1 && Math.hypot(this.path[0].x - this.pos.x, this.path[0].z - this.pos.z) < 2.2) this.path.shift();
-      const wp = this.path[Math.min(2, this.path.length - 1)];
-      const dx = wp.x - this.pos.x, dz = wp.z - this.pos.z;
-      const d = Math.hypot(dx, dz);
-      if (d < 1.2 && this.path.length <= 1) { this.auto = false; this.forceArrive = this.target; }
-      else { mx = dx / d; mz = dz / d; spd = AUTO; this.camYaw = wrap(this.camYaw + wrap(Math.atan2(mx, mz) - this.camYaw) * Math.min(1, dt * 2)); }
+      const wp = this.autoSteer();
+      if (!wp) { this.auto = false; this.forceArrive = this.target; }
+      else {
+        const dx = wp.x - this.pos.x, dz = wp.z - this.pos.z;
+        const d = Math.hypot(dx, dz) || 1;
+        mx = dx / d; mz = dz / d;
+        [mx, mz] = this.avoidProps(mx, mz);
+        [mx, mz] = this.avoidWalls(mx, mz);
+        // 꺾는 곳에서는 조금 천천히 (크게 돌아야 할수록 느리게 · 최소 40%)
+        const turnAmt = Math.abs(wrap(Math.atan2(mx, mz) - this.yaw)) / Math.PI;
+        spd = AUTO * clamp(1 - turnAmt * 1.4, 0.4, 1);
+        this.camYaw = wrap(this.camYaw + wrap(Math.atan2(mx, mz) - this.camYaw) * Math.min(1, dt * 2.5));
+      }
     } else {
       const len = Math.hypot(ix, iz);
       if (len > 1) { ix /= len; iz /= len; }
@@ -601,6 +745,16 @@ export class Walker {
       const [px, pz] = this.pushOut(this.pos.x, this.pos.z);
       if (!this.blocked(px, pz)) { this.pos.x = px; this.pos.z = pz; }
     } else this.lastDir = null;
+    // 자동 걷기가 벽 · 소품에 막혀 1초 동안 0.8m 도 못 나아가면 지금 자리에서 길을 다시 찾음
+    // (프레임마다가 아니라 1초 동안 실제로 간 거리로 봄 — 제자리에서 앞뒤로 떨리는 것도 '막힘'으로 잡힘)
+    if (autoFrom && this.auto) {
+      const c = this.autoCheck;
+      if (!c) this.autoCheck = { x: this.pos.x, z: this.pos.z, t: 0 };
+      else if ((c.t += dt) >= 1) {
+        if (Math.hypot(this.pos.x - c.x, this.pos.z - c.z) < 0.8) this.replanAuto();
+        this.autoCheck = { x: this.pos.x, z: this.pos.z, t: 0 };
+      }
+    } else this.autoCheck = null;
     if (this.view === 'first' && !this.seat) this.yaw = this.camYaw;
     if (this.room && this.room.leaving(this.pos.x, this.pos.z) && Math.cos(this.yaw) < -0.2) { this.leaveRoom(); }
 
