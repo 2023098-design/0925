@@ -160,7 +160,7 @@ export function animRealPerson(p, amt, dt, spd, run = false) {
     // 발이 미끄러지지 않게: 이동 속도 ÷ 동작이 가진 속도
     const k = (spd / (src.speed || 1.3)) * amt;
     u.action.timeScale = Math.min(1.9, Math.max(0.5, k));
-    if (u.runAction) u.runAction.timeScale = Math.min(2.2, Math.max(0.6, spd / (src.runSpeed || 3.5)));
+    if (u.runAction) u.runAction.timeScale = Math.min(2.9, Math.max(0.6, spd / (src.runSpeed || 3.5)));   // 빨리 달려도 발이 미끄러지지 않게
   }
   u.action.setEffectiveWeight(1 - u.runW);
   u.runAction?.setEffectiveWeight(u.runW);
