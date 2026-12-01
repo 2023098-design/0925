@@ -837,6 +837,7 @@ const held = new Set();
 function onKey(e) {
   const tag = (e.target.tagName || '').toLowerCase();
   const typing = ['input', 'textarea', 'select'].includes(tag) || e.target.isContentEditable;
+  if ($('#friendDlg')?.open) return;   // 친구 창이 열려 있으면 지도 단축키는 쉼 (Esc 는 창이 알아서 닫음)
   if (e.key === 'Escape') {
     if (typing) { e.target.blur(); return; }
     if (document.body.classList.contains('panelOpen')) { setPanel(false); return; }
@@ -1336,6 +1337,86 @@ function startGuide(id) {
   toast(`🧭 ${placeName(id)} 까지 바닥에 길을 표시했어요 — N 으로 자동 걷기`);
 }
 
+/* ── 친구와 같이 걷기 (js/friends.js) ───────────────── */
+let friends = null;
+async function ensureFriends() {
+  if (friends) return friends;
+  const { Friends } = await import('./friends.js');
+  friends = new Friends(() => map, {
+    onJoin: (name) => toast(`👋 ${name} 님이 들어왔어요`),
+    onLeave: (name) => toast(`👋 ${name} 님이 나갔어요`),
+    onChange: syncFriends,
+    onError: (msg) => toast(`⚠️ ${msg}`),
+  });
+  return friends;
+}
+// 버튼 이름 · 창 내용 맞추기
+function syncFriends() {
+  const f = friends;
+  const inRoom = !!f?.room;
+  $('#btnFriends .lb').textContent = inRoom ? `친구 ${f.count}명` : '친구 초대';
+  $('#btnFriends').classList.toggle('on', inRoom);
+  $('#fdOut').hidden = inRoom;
+  $('#fdIn').hidden = !inRoom;
+  if (!inRoom) return;
+  $('#fdLink').value = f.inviteLink();
+  $('#fdCount').textContent = `${f.count}명`;
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  $('#fdPeople').innerHTML = [`<li><span>${esc(f.name || '친구')}</span><span class="me">나</span></li>`,
+    ...f.people.map((n) => `<li><span>${esc(n)}</span><span>🚶</span></li>`)].join('')
+    + (f.people.length ? '' : '<li><span style="color:var(--muted);font-weight:400">아직 친구가 없어요. 링크를 보내 주세요</span><span></span></li>');
+}
+// joinRoom: 초대 링크로 들어온 방 (없으면 '초대 링크 만들기' 화면)
+async function openFriends(joinRoom = null) {
+  const f = await ensureFriends();
+  $('#fdName').value = f.name;
+  const invited = !!joinRoom && f.room !== joinRoom;
+  $('#fdCreate').hidden = invited;
+  $('#fdJoin').hidden = !invited;
+  $('#fdJoin').dataset.room = joinRoom ?? '';
+  $('#fdLead').textContent = invited ? '친구가 같이 걷자고 초대했어요! 이름을 적고 시작해 보세요'
+    : '링크를 받은 친구가 들어오면 같은 지도에서 서로의 캐릭터가 보여요';
+  syncFriends();
+  if (invited) { $('#fdOut').hidden = false; $('#fdIn').hidden = true; }
+  if (!$('#friendDlg').open) $('#friendDlg').showModal();
+  if (!f.name) $('#fdName').focus();
+}
+async function startFriends(room) {
+  const f = await ensureFriends();
+  f.name = $('#fdName').value.trim() || `친구${Math.floor(Math.random() * 90 + 10)}`;
+  $('#fdName').value = f.name;
+  f.join(room);
+  $('#fdLead').textContent = '링크를 받은 친구가 들어오면 같은 지도에서 서로의 캐릭터가 보여요';
+  if (!map?.walking) await toggleWalk(true);
+}
+function bindFriends() {
+  $('#btnFriends').addEventListener('click', () => openFriends());
+  $('#fdCreate').addEventListener('click', () => startFriends(friends.newRoom()));
+  $('#fdJoin').addEventListener('click', async () => { await startFriends($('#fdJoin').dataset.room); $('#friendDlg').close(); });
+  $('#fdName').addEventListener('change', () => { friends?.rename($('#fdName').value); syncFriends(); });
+  // 이름 칸에서 Enter: 창을 닫지 않고 지금 보이는 시작 버튼을 누름
+  $('#fdName').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    e.preventDefault();
+    if (friends?.room) { friends.rename($('#fdName').value); syncFriends(); return; }
+    ($('#fdJoin').hidden ? $('#fdCreate') : $('#fdJoin')).click();
+  });
+  $('#fdCopy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('#fdLink').value); toast('🔗 초대 링크를 복사했어요'); }
+    catch { $('#fdLink').select(); toast('링크를 길게 눌러 복사해 주세요'); }
+  });
+  if (navigator.share) {
+    $('#fdShare').hidden = false;
+    $('#fdShare').addEventListener('click', () => {
+      navigator.share({ title: '같이 걸어요!', text: '카공지도 3D 맵에서 같이 걸어요', url: $('#fdLink').value }).catch(() => {});
+    });
+  }
+  $('#fdLeave').addEventListener('click', () => { friends?.leave(); toast('방에서 나왔어요'); });
+  // 초대 링크로 들어왔으면 바로 안내 창
+  const room = new URLSearchParams(location.search).get('room');
+  if (room && /^[a-z0-9]{4,12}$/.test(room)) setTimeout(() => openFriends(room), 600);
+}
+
 let avatarOf = () => '';
 function changeOutfit() {
   if (!map?.walking) return;
@@ -1510,6 +1591,7 @@ function bind() {
   $('#btnAuto').addEventListener('click', toggleAuto);
   $('#btnTarget').addEventListener('click', () => nextTarget(1));
   $('#btnOutfit').addEventListener('click', changeOutfit);
+  bindFriends();
   $('#btnPhoto').addEventListener('click', () => togglePhoto());
   $('#btnSound').addEventListener('click', toggleSound);
   $('#btnShot').addEventListener('click', savePhoto);
@@ -1538,4 +1620,4 @@ load().then(() => { buildControls(); renderMapList(); });
 if (new URLSearchParams(location.search).has('td')) toggleTD();
 
 // 디버그 · 터치디자이너 없이 제스처 흉내: window.gbk.input({type:'swipe',dir:'right'})
-window.gbk = { input: onInput, setFilter: (i) => setFilter(i), setMode, toggleWalk, get map() { return map; }, get state() { return state; } };
+window.gbk = { input: onInput, setFilter: (i) => setFilter(i), setMode, toggleWalk, get map() { return map; }, get state() { return state; }, get friends() { return friends; } };

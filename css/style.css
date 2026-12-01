@@ -601,3 +601,23 @@ body.walking.hints-off .walk-hints { opacity: 0; }
   .walk-bar button .lb, .walk-bar kbd { display: none; }
   .walk-bar button { padding: 0 11px; font-size: 16px; }
 }
+
+/* 친구와 같이 걷기 창 */
+.help.friend { width: min(460px, calc(100vw - 32px)); }
+.fd-body { display: grid; gap: 14px; }
+.fd-field { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.fd-field input, .fd-link input { height: 46px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg);
+  padding: 0 14px; font: inherit; font-size: 15px; color: var(--ink); outline: none; min-width: 0; }
+.fd-field input:focus, .fd-link input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--glow); }
+.fd-main { width: 100%; height: 48px; font-size: 15px; }
+.fd-link { display: flex; gap: 8px; }
+.fd-link input { flex: 1; font-size: 13px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.fd-link .btn { height: 46px; padding: 0 16px; flex: none; }
+.fd-hint { font-size: 12.5px !important; margin-top: -6px !important; }
+#fdPeople li > span:first-child { color: var(--ink); font-weight: 600; }
+#fdPeople .me { color: var(--accent); font-size: 12px; font-weight: 700; }
+#fdCount { color: var(--accent); }
+.fd-leave { justify-self: end; color: var(--muted); }
+#fdIn { display: grid; gap: 14px; }
+#fdIn[hidden], #fdOut [hidden] { display: none; }
+#btnFriends.on { color: var(--accent); }

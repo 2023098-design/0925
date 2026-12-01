@@ -21,7 +21,7 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
   document.documentElement.classList.add('embed-mode');
 }
 </script>
-<link rel="stylesheet" href="css/style.css?v=help-20261201">
+<link rel="stylesheet" href="css/style.css?v=friends-20261201">
 <link rel="stylesheet" href="css/web.css">
 <style>
   html.embed-mode { --top: 0px; }
@@ -152,6 +152,7 @@ if (document.documentElement.classList.contains('embed-mode')) {
         <button id="btnOutfit" title="스킨 바꾸기 (O)">👕<span class="lb">스킨</span><kbd>O</kbd></button>
         <button id="btnPhoto" title="사진 모드 (K)">📷<span class="lb">사진</span><kbd>K</kbd></button>
         <button id="btnSound" aria-pressed="false" title="거리 소리 (B)">🔈<span class="lb">소리</span><kbd>B</kbd></button>
+        <button id="btnFriends" title="친구 초대 · 같이 걷기">👥<span class="lb">친구 초대</span></button>
         <button id="btnWalkExit" title="걷기 끝내기 (G)">✕<span class="lb">끝내기</span><kbd>G</kbd></button>
       </div>
       <div class="roomFade" id="roomFade" aria-hidden="true"></div>
@@ -291,6 +292,36 @@ if (document.documentElement.classList.contains('embed-mode')) {
   </form>
 </dialog>
 
-<script type="module" src="js/app.js?v=help-20261201"></script>
+<!-- 친구와 같이 걷기 -->
+<dialog id="friendDlg" class="help friend" aria-labelledby="friendTitle">
+  <form method="dialog">
+    <header class="help-head">
+      <span class="help-logo" aria-hidden="true">👥</span>
+      <div>
+        <h3 id="friendTitle">친구와 같이 걷기</h3>
+        <p id="fdLead">링크를 받은 친구가 들어오면 같은 지도에서 서로의 캐릭터가 보여요</p>
+      </div>
+      <button class="help-x" value="close" aria-label="닫기">✕</button>
+    </header>
+    <div class="fd-body">
+      <label class="fd-field"><span>내 이름</span><input id="fdName" maxlength="12" autocomplete="nickname" placeholder="친구에게 보일 이름 (12자까지)"></label>
+      <div id="fdOut">
+        <button type="button" class="btn primary fd-main" id="fdCreate">🔗 초대 링크 만들기</button>
+        <button type="button" class="btn primary fd-main" id="fdJoin" hidden>🚶 같이 걷기 시작</button>
+      </div>
+      <div id="fdIn" hidden>
+        <div class="fd-link"><input id="fdLink" readonly aria-label="초대 링크"><button type="button" class="btn sm primary" id="fdCopy">복사</button><button type="button" class="btn sm" id="fdShare" hidden>공유</button></div>
+        <p class="fd-hint">이 링크를 카카오톡 등으로 친구에게 보내 주세요</p>
+        <section class="help-card">
+          <h4><span class="ic" aria-hidden="true">🟢</span>지금 같이 있는 사람 <b id="fdCount"></b></h4>
+          <ul id="fdPeople"></ul>
+        </section>
+        <button type="button" class="btn sm fd-leave" id="fdLeave">방 나가기</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<script type="module" src="js/app.js?v=friends-20261201"></script>
 </body>
 </html>
