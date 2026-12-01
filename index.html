@@ -21,8 +21,8 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
   document.documentElement.classList.add('embed-mode');
 }
 </script>
-<link rel="stylesheet" href="css/style.css?v=chat-20261201">
-<link rel="stylesheet" href="css/web.css">
+<link rel="stylesheet" href="css/style.css?v=keyguide-20261201">
+<link rel="stylesheet" href="css/web.css?v=keyguide-20261201">
 <style>
   html.embed-mode { --top: 0px; }
   html.embed-mode .site-header { display: none !important; }
@@ -122,14 +122,66 @@ if (document.documentElement.classList.contains('embed-mode')) {
     </aside>
     <button type="button" class="keyInfoBtn" id="btnKeys" aria-expanded="false" aria-controls="keyGuide" title="조작키 안내"><i>i</i>도움말</button>
     <div class="keyGuide" id="keyGuide" role="dialog" aria-label="조작키 안내" hidden>
-      <h4>조작키 안내</h4>
-      <div><kbd>←↑↓→</kbd> 이동 · <kbd>Q</kbd><kbd>E</kbd> 회전 · <kbd>Z</kbd><kbd>X</kbd> 줌</div>
-      <div><kbd>Tab</kbd> 다음 공간 · <kbd>Enter</kbd> 상세 · <kbd>Space</kbd> 투어</div>
-      <div><kbd>F</kbd> 테마 바꾸기 · <kbd>U</kbd> 위에서 보기 · <kbd>R</kbd> 처음 시점</div>
-      <div><kbd>G</kbd> 🚶 캐릭터로 거리 걷기 (1인칭 · 3인칭)</div>
-      <div class="sub">걷기 모드: <kbd>↑</kbd><kbd>↓</kbd> 앞뒤 이동 · <kbd>←</kbd><kbd>→</kbd> 방향 바꾸기 · <kbd>Shift</kbd> 달리기 · <kbd>Space</kbd> 점프 · <kbd>V</kbd> 시점 · <kbd>N</kbd> 자동 걷기 · 스타벅스 성신여대정문점은 문 앞에 가면 자동으로 들어가요 · <kbd>I</kbd> 나가기 · 매장 안: <kbd>F</kbd> 의자에 앉아 공부하기 (공부 시간 표시) · <kbd>B</kbd> 음악 끄기 · <kbd>R</kbd> 메뉴 · 게시판 창 · <kbd>P</kbd> 게시판 (게시판 앞에서)</div>
-      <div><kbd>C</kbd> ✋ 손 제스처 · 손바닥을 좌우로 휙 → 테마 변경</div>
-      <div><kbd>M</kbd> 웹 ↔ 3D 맵 · <kbd>Esc</kbd> 닫기</div>
+      <header class="kg-head">
+        <span class="kg-logo" aria-hidden="true">⌨️</span>
+        <div><h4>조작키 안내</h4><p>키보드로 지도를 움직여 보세요</p></div>
+      </header>
+      <div class="kg-scroll">
+        <section class="kg-sec">
+          <h5><span aria-hidden="true">🗺️</span>지도 보기</h5>
+          <dl>
+            <dt><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></dt><dd>지도 이동</dd>
+            <dt><kbd>Q</kbd><kbd>E</kbd></dt><dd>회전</dd>
+            <dt><kbd>Z</kbd><kbd>X</kbd></dt><dd>확대 · 축소</dd>
+            <dt><kbd>Tab</kbd></dt><dd>다음 공간으로</dd>
+            <dt><kbd>Enter</kbd></dt><dd>공간 상세 보기</dd>
+            <dt><kbd>Space</kbd></dt><dd>자동 투어</dd>
+            <dt><kbd>U</kbd></dt><dd>위에서 내려다보기</dd>
+            <dt><kbd>R</kbd></dt><dd>처음 시점으로</dd>
+            <dt><kbd>F</kbd></dt><dd>지도 테마 바꾸기</dd>
+          </dl>
+        </section>
+        <section class="kg-sec walk">
+          <h5><span aria-hidden="true">🚶</span>걷기 모드 <kbd>G</kbd></h5>
+          <dl>
+            <dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>앞뒤로 걷기</dd>
+            <dt><kbd>←</kbd><kbd>→</kbd></dt><dd>방향 바꾸기</dd>
+            <dt><kbd>Shift</kbd></dt><dd>달리기</dd>
+            <dt><kbd>Space</kbd></dt><dd>점프</dd>
+            <dt><kbd>V</kbd></dt><dd>1인칭 ↔ 3인칭</dd>
+            <dt><kbd>Tab</kbd><kbd>N</kbd></dt><dd>목적지 · 자동 걷기</dd>
+            <dt><kbd>O</kbd></dt><dd>스킨 바꾸기</dd>
+          </dl>
+        </section>
+        <section class="kg-sec">
+          <h5><span aria-hidden="true">☕</span>매장 안</h5>
+          <p class="kg-note">스타벅스 · 스터디 공간은 문 앞에 가면 자동으로 들어가요</p>
+          <dl>
+            <dt><kbd>F</kbd></dt><dd>의자에 앉아 공부하기</dd>
+            <dt><kbd>R</kbd></dt><dd>메뉴 · 게시판 창</dd>
+            <dt><kbd>P</kbd></dt><dd>게시판 보기 (게시판 앞에서)</dd>
+            <dt><kbd>B</kbd></dt><dd>음악 · 소리 끄기</dd>
+            <dt><kbd>I</kbd></dt><dd>밖으로 나가기</dd>
+          </dl>
+        </section>
+        <section class="kg-sec">
+          <h5><span aria-hidden="true">👥</span>친구와 같이</h5>
+          <dl>
+            <dt><span class="kg-btn">친구 초대</span></dt><dd>초대 링크 만들기</dd>
+            <dt><kbd>Enter</kbd></dt><dd>채팅 (친구와 같이 있을 때)</dd>
+          </dl>
+        </section>
+        <section class="kg-sec">
+          <h5><span aria-hidden="true">✨</span>그 밖에</h5>
+          <dl>
+            <dt><kbd>C</kbd></dt><dd>✋ 손 제스처 켜기</dd>
+            <dt><kbd>K</kbd></dt><dd>사진 모드</dd>
+            <dt><kbd>M</kbd></dt><dd>웹 ↔ 3D 맵</dd>
+            <dt><kbd>Esc</kbd></dt><dd>닫기</dd>
+          </dl>
+        </section>
+      </div>
+      <button type="button" class="kg-more" data-open-help>전체 조작법 크게 보기 →</button>
     </div>
     <div class="walk-ui" id="walkUi" hidden>
       <!-- 길 안내: 미니맵을 누르면 열림 → 공간을 고르면 바닥에 가는 길 표시 -->
@@ -329,6 +381,6 @@ if (document.documentElement.classList.contains('embed-mode')) {
   </form>
 </dialog>
 
-<script type="module" src="js/app.js?v=chat-20261201"></script>
+<script type="module" src="js/app.js?v=keyguide-20261201"></script>
 </body>
 </html>

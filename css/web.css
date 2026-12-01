@@ -244,15 +244,41 @@ body.mode-map .sheet .detailPhoto.noimg { display: flex; align-items: center; ju
   border: 1px solid var(--r-line); background: rgba(255, 255, 255, .92); color: var(--r-cyanDeep);
   box-shadow: 0 4px 16px rgba(0, 210, 255, .25); backdrop-filter: blur(6px); }
 .keyInfoBtn:hover, .keyInfoBtn[aria-expanded="true"] { border-color: var(--r-cyan); box-shadow: 0 6px 20px rgba(0, 210, 255, .4); }
-.keyGuide { position: absolute; top: calc(var(--top) + 54px); right: 20px; z-index: 7; width: min(430px, calc(100vw - 40px)); padding: 16px 18px;
-  display: grid; gap: 8px; font: 500 13px var(--r-font); color: var(--r-body); background: rgba(255, 255, 255, .96); border: 1px solid var(--r-line);
-  border-radius: 18px; box-shadow: var(--r-glowHover); }
+/* 조작키 안내 (도움말 버튼) — 묶음별 표: 왼쪽 키 · 오른쪽 설명 */
+.keyGuide { position: absolute; top: calc(var(--top) + 54px); right: 20px; z-index: 7; width: min(380px, calc(100vw - 32px));
+  max-height: calc(100vh - var(--top) - 80px); max-height: calc(100dvh - var(--top) - 80px); display: flex; flex-direction: column; overflow: hidden;
+  font: 500 14px var(--r-font); color: var(--r-body); background: rgba(255, 255, 255, .97); border: 1px solid var(--r-line);
+  border-radius: 22px; box-shadow: var(--r-glowHover), 0 24px 48px -16px rgba(15, 23, 42, .25); backdrop-filter: blur(10px);
+  animation: kgIn .22s cubic-bezier(.2, .8, .2, 1); transform-origin: top right; }
+@keyframes kgIn { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
 .keyGuide[hidden] { display: none; }
-.keyGuide h4 { margin: 0 0 2px; font-size: 15px; color: var(--r-ink); }
-.keyGuide kbd { font: 700 11px var(--r-font); padding: 2px 6px; border-radius: 6px; border: 1px solid var(--r-line); background: var(--r-soft); color: var(--r-ink); }
-.keyGuide .sub { color: var(--r-muted); }
+.kg-head { display: flex; align-items: center; gap: 12px; padding: 16px 18px 12px; border-bottom: 1px solid var(--r-line);
+  background: linear-gradient(180deg, #ecfbff, #fff); }
+.kg-logo { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; font-size: 19px;
+  background: linear-gradient(135deg, var(--r-cyan), var(--r-violet)); box-shadow: 0 6px 14px -6px var(--r-cyan); }
+.kg-head h4 { margin: 0; font-size: 16px; font-weight: 800; color: var(--r-ink); letter-spacing: -.02em; }
+.kg-head p { margin: 2px 0 0; font-size: 12.5px; color: var(--r-muted); }
+.kg-scroll { overflow-y: auto; padding: 6px 18px 4px; scrollbar-width: thin; }
+.kg-sec { padding: 12px 0; }
+.kg-sec + .kg-sec { border-top: 1px dashed var(--r-line); }
+.kg-sec h5 { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; font-size: 13.5px; font-weight: 800; color: var(--r-cyanDeep); letter-spacing: -.01em; }
+.kg-sec h5 > span { font-size: 15px; }
+.kg-sec.walk { margin: 0 -10px; padding: 12px 10px; border-radius: 14px; background: #f0fbff; border-top-color: transparent; }
+.kg-sec.walk + .kg-sec { border-top-color: transparent; }
+.kg-note { margin: -2px 0 8px; font-size: 12.5px; color: var(--r-muted); line-height: 1.45; }
+.kg-sec dl { display: grid; grid-template-columns: 112px 1fr; align-items: center; gap: 7px 12px; margin: 0; }
+.kg-sec dt { display: flex; gap: 3px; justify-content: flex-end; flex-wrap: wrap; }
+.kg-sec dd { margin: 0; color: var(--r-ink); font-size: 13.5px; line-height: 1.35; }
+.keyGuide kbd { min-width: 24px; height: 24px; display: inline-grid; place-items: center; padding: 0 6px; box-sizing: border-box;
+  font: 700 11.5px var(--r-font); border-radius: 7px; border: 1px solid var(--r-line); border-bottom-width: 2px;
+  background: linear-gradient(#fff, var(--r-soft)); color: var(--r-ink); }
+.kg-sec h5 kbd { color: var(--r-cyanDeep); }
+.kg-btn { font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; color: var(--r-cyanDeep); background: #e6f9fe; border: 1px solid #c4eef8; white-space: nowrap; }
+.kg-more { margin: 0; padding: 12px 18px; border: 0; border-top: 1px solid var(--r-line); background: var(--r-soft); cursor: pointer;
+  font: 700 13px var(--r-font); color: var(--r-cyanDeep); text-align: center; }
+.kg-more:hover { background: #e6f9fe; }
 body.walking .keyInfoBtn { top: calc(var(--top) + 112px); right: 20px; }
-body.walking .keyGuide { top: calc(var(--top) + 154px); }
+body.walking .keyGuide { top: calc(var(--top) + 154px); max-height: calc(100dvh - var(--top) - 154px - 90px); }
 
 /* 3D 맵 라벨(공간 이름표)이 왼쪽 목록 · 버튼 위로 올라오지 않게:
    라벨 층을 하나의 층으로 묶고, 지도 UI 층을 그 위에 둡니다 */
